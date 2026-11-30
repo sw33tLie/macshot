@@ -238,6 +238,7 @@
 "Show snap alignment guides" = "نمایش خطوط راهنمای تراز";
 "Snap selection edges to image boundaries" = "چسباندن لبه‌های انتخاب به مرزهای تصویر";
 "Capture mouse cursor in screenshot" = "ضبط نشانگر موس در تصویر صفحه";
+"Include shadow in window captures" = "گنجاندن سایه در تصویر پنجره‌ها";
 "Double-click selection to copy" = "دوبار کلیک روی انتخاب برای کپی";
 "Hide capture instructions" = "پنهان کردن راهنمای تصویربرداری";
 "Disable shadow outside selection" = "غیرفعال کردن سایه خارج از انتخاب";

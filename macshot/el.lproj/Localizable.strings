@@ -250,6 +250,7 @@
 "Show snap alignment guides" = "Εμφάνιση οδηγών ευθυγράμμισης κουμπώματος";
 "Snap selection edges to image boundaries" = "Κούμπωμα των άκρων επιλογής στα όρια της εικόνας";
 "Capture mouse cursor in screenshot" = "Λήψη δρομέα ποντικιού στο στιγμιότυπο";
+"Include shadow in window captures" = "Συμπερίληψη σκιάς στις λήψεις παραθύρων";
 "Double-click selection to copy" = "Διπλό κλικ στην επιλογή για αντιγραφή";
 "Hide capture instructions" = "Απόκρυψη οδηγιών λήψης";
 "Disable shadow outside selection" = "Απενεργοποίηση σκιάς εκτός επιλογής";

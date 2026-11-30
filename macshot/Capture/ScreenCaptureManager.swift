@@ -545,55 +545,103 @@ class ScreenCaptureManager {
 
     // MARK: - Single window capture (with transparency)
 
-    /// Captures a single window by its CGWindowID, returning an image with transparent corners.
-    /// On macOS 14+, uses `desktopIndependentWindow` filter for clean transparent background.
-    /// On macOS 12–13, uses `CGWindowListCreateImage` targeting the specific window.
-    static func captureWindow(windowID: CGWindowID, screen: NSScreen) async -> CGImage? {
-        func captureViaWindowList() -> CGImage? {
-            CGWindowListCreateImage(.null, .optionIncludingWindow, windowID, .bestResolution)
-        }
+    /// A window captured on its own: transparent outside its rounded corners
+    /// and, when asked for, carrying its system shadow.
+    struct WindowCapture {
+        let image: CGImage
+        /// The window frame in CG global coordinates (top-left origin, points).
+        let frame: CGRect
+        /// How far the shadow in `image` reaches past `frame`, in points.
+        let shadowInsets: WindowShadowInsets
+    }
 
-        if #available(macOS 14.0, *) {
-            guard
-                let content = try? await SCShareableContent.excludingDesktopWindows(
-                    false, onScreenWindowsOnly: true)
-            else { return captureViaWindowList() }
-            guard
-                let scWindow = content.windows.first(where: { CGWindowID($0.windowID) == windowID })
-            else { return captureViaWindowList() }
+    /// UserDefaults key for Settings > "Include shadow in window captures".
+    static let windowCaptureIncludesShadowKey = "windowCaptureIncludesShadow"
 
-            let filter: SCContentFilter
-            if #available(macOS 14.2, *) {
-                filter = SCContentFilter(desktopIndependentWindow: scWindow)
-            } else {
-                guard
-                    let display = content.displays.first(where: {
-                        let screenID =
-                            screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
-                            as? CGDirectDisplayID
-                        return screenID != nil && $0.displayID == screenID!
-                    }) ?? content.displays.first
-                else { return captureViaWindowList() }
-                let otherWindows = content.windows.filter { CGWindowID($0.windowID) != windowID }
-                filter = SCContentFilter(display: display, excludingWindows: otherWindows)
+    static var windowCaptureIncludesShadow: Bool {
+        UserDefaults.standard.object(forKey: windowCaptureIncludesShadowKey) as? Bool ?? true
+    }
+
+    /// Transparent room on every side of a shadowed window's canvas. The
+    /// filter's content rect excludes the shadow (up to 74 pt below the key
+    /// window, see `WindowShadowGeometry`), and a canvas the shadow doesn't
+    /// fit makes ScreenCaptureKit shrink the window. The unused room is trimmed.
+    static let windowShadowCanvasPadding: CGFloat = 128
+
+    /// Captures one window by its CGWindowID. A shadowed capture whose window
+    /// can't be located in the pixels falls back to the window alone.
+    static func captureWindow(
+        windowID: CGWindowID, scale: CGFloat, includeShadow: Bool
+    ) async -> WindowCapture? {
+        if #available(macOS 14.2, *),
+           let content = try? await SCShareableContent.excludingDesktopWindows(
+               false, onScreenWindowsOnly: true),
+           let window = content.windows.first(where: { CGWindowID($0.windowID) == windowID }) {
+            let filter = SCContentFilter(desktopIndependentWindow: window)
+            if includeShadow,
+               let capture = await captureIndependentWindow(
+                   filter: filter, frame: window.frame, scale: scale, includeShadow: true) {
+                return capture
             }
-
-            let config = SCStreamConfiguration()
-            let scale = Int(screen.backingScaleFactor)
-            config.width = Int(scWindow.frame.width) * scale
-            config.height = Int(scWindow.frame.height) * scale
-            config.showsCursor = false
-            config.captureResolution = .best
-
-            guard
-                let image = try? await SCScreenshotManager.captureImage(
-                    contentFilter: filter, configuration: config
-                )
-            else { return captureViaWindowList() }
-            return image
-        } else {
-            // macOS 12.3–13.x: CGWindowListCreateImage targeting the specific window
-            return captureViaWindowList()
+            if let capture = await captureIndependentWindow(
+                filter: filter, frame: window.frame, scale: scale, includeShadow: false) {
+                return capture
+            }
         }
+        return captureWindowViaWindowList(windowID: windowID, scale: scale, includeShadow: includeShadow)
+    }
+
+    @available(macOS 14.2, *)
+    private static func captureIndependentWindow(
+        filter: SCContentFilter, frame: CGRect, scale: CGFloat, includeShadow: Bool
+    ) async -> WindowCapture? {
+        let padding = includeShadow ? windowShadowCanvasPadding : 0
+        let config = SCStreamConfiguration()
+        config.ignoreShadowsSingleWindow = !includeShadow
+        config.width = Int(((frame.width + padding * 2) * scale).rounded())
+        config.height = Int(((frame.height + padding * 2) * scale).rounded())
+        config.scalesToFit = false
+        config.showsCursor = false
+        config.captureResolution = .best
+        guard let image = try? await SCScreenshotManager.captureImage(
+            contentFilter: filter, configuration: config)
+        else { return nil }
+        guard includeShadow else {
+            return WindowCapture(image: image, frame: frame, shadowInsets: .zero)
+        }
+        return isolatedWindowCapture(image, frame: frame, scale: scale)
+    }
+
+    /// macOS 12.3–14.1, or ScreenCaptureKit failed. Without framing the image is
+    /// exactly the window; with it, the window's shadow bounds.
+    private static func captureWindowViaWindowList(
+        windowID: CGWindowID, scale: CGFloat, includeShadow: Bool
+    ) -> WindowCapture? {
+        guard let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], windowID)
+                as? [[String: Any]])?.first,
+              let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: bounds)
+        else { return nil }
+        if includeShadow,
+           let image = CGWindowListCreateImage(.null, .optionIncludingWindow, windowID, [.bestResolution]),
+           let capture = isolatedWindowCapture(image, frame: frame, scale: scale) {
+            return capture
+        }
+        guard let image = CGWindowListCreateImage(
+            .null, .optionIncludingWindow, windowID, [.boundsIgnoreFraming, .bestResolution])
+        else { return nil }
+        return WindowCapture(image: image, frame: frame, shadowInsets: .zero)
+    }
+
+    private static func isolatedWindowCapture(
+        _ image: CGImage, frame: CGRect, scale: CGFloat
+    ) -> WindowCapture? {
+        let windowPixelSize = CGSize(
+            width: (frame.width * scale).rounded(), height: (frame.height * scale).rounded())
+        guard let isolated = WindowShadowGeometry.isolateWindow(
+            in: image, windowPixelSize: windowPixelSize)
+        else { return nil }
+        return WindowCapture(
+            image: isolated.image, frame: frame, shadowInsets: isolated.insets.scaled(by: 1 / scale))
     }
 }

@@ -1309,7 +1309,7 @@ class ToolOptionsRowView: NSView {
 
     private func addBeautifyOptions(at x: CGFloat, ov: OverlayView) -> CGFloat {
         var curX = x
-        let isSnap = ov.selectionIsWindowSnap
+        let isSnap = ov.beautifyTreatsSelectionAsWindow
         let controlsEnabled = ov.beautifyEnabled
 
         // Keep the effect switch first so its enabled state and escape hatch are immediately visible.
@@ -1354,8 +1354,11 @@ class ToolOptionsRowView: NSView {
             curX = addBeautifySlider(at: curX, label: L("Radius"), value: ov.beautifyCornerRadius, min: 0, max: 30, isEnabled: controlsEnabled, action: #selector(beautifyCornerChanged(_:)))
         }
 
-        // Shadow slider. This is the same shadow beautify already draws.
-        curX = addBeautifySlider(at: curX, label: L("Shadow"), value: ov.beautifyShadowRadius, min: 0, max: 100, isEnabled: controlsEnabled, action: #selector(beautifyShadowChanged(_:)))
+        // Shadow slider. This is the same shadow beautify already draws. Hidden
+        // when a snapped window carries its own system shadow.
+        if ov.snappedWindowSystemShadow == nil {
+            curX = addBeautifySlider(at: curX, label: L("Shadow"), value: ov.beautifyShadowRadius, min: 0, max: 100, isEnabled: controlsEnabled, action: #selector(beautifyShadowChanged(_:)))
+        }
 
         let backgroundOn = ov.beautifyBackgroundEnabled
         let bgBtn = NSButton(

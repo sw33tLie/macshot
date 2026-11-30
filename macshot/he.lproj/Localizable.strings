@@ -238,6 +238,7 @@
 "Show snap alignment guides" = "הצג קווי הצמדה";
 "Snap selection edges to image boundaries" = "הצמד את קצות הבחירה לגבולות התמונה";
 "Capture mouse cursor in screenshot" = "לכוד סמן עכבר בצילום מסך";
+"Include shadow in window captures" = "כלול צל בצילומי חלונות";
 "Double-click selection to copy" = "לחיצה כפולה על הבחירה להעתקה";
 "Hide capture instructions" = "הסתר הוראות צילום";
 "Disable shadow outside selection" = "השבת הצללה מחוץ לבחירה";

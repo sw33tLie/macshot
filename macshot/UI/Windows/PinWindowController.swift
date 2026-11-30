@@ -81,10 +81,14 @@ class PinWindowController {
             backing: .buffered,
             defer: false
         )
+        // A window capture is already shaped: it brings its rounded corners
+        // and maybe its own shadow, so the pin adds no frame, and no second
+        // shadow over a real one.
+        let shape = WindowShadowGeometry.shape(of: image)
         panel.level = .floating
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = shape?.shadowInsets == nil
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
@@ -93,7 +97,7 @@ class PinWindowController {
         // Allow scroll/magnify events to reach the view even when panel is not key
         panel.becomesKeyOnlyIfNeeded = true
 
-        let view = PinView(image: image)
+        let view = PinView(image: image, shape: shape)
         view.frame = NSRect(origin: .zero, size: windowSize)
         view.autoresizingMask = [.width, .height]
         view.onClose = { [weak self] in
@@ -275,6 +279,8 @@ private class PinView: NSView {
     var onResetZoom: (() -> Void)?
 
     private let image: NSImage
+    /// Set for a window capture: drawn as is, without the pin's own frame.
+    private let shape: WindowShadowGeometry.Shape?
     private var closeButton: NSButton?
     private var editButton: NSButton?
     private var zoomLabel: NSTextField?
@@ -289,8 +295,9 @@ private class PinView: NSView {
         }
     }
 
-    init(image: NSImage) {
+    init(image: NSImage, shape: WindowShadowGeometry.Shape?) {
         self.image = image
+        self.shape = shape
         super.init(frame: .zero)
         setupButtons()
     }
@@ -372,18 +379,26 @@ private class PinView: NSView {
         zoomLabel?.isHidden = true
     }
 
+    /// The window inside a shadowed capture, so the controls sit on it rather
+    /// than in its transparent shadow. The whole view otherwise.
+    private var contentBounds: NSRect {
+        guard let insets = shape?.shadowInsets, image.size.width > 0 else { return bounds }
+        return insets.scaled(by: bounds.width / image.size.width).inset(bounds)
+    }
+
     override func layout() {
         super.layout()
         // Close button top-right, edit button to its left, zoom label to its left
+        let content = contentBounds
         let btnSize: CGFloat = 24
-        let btnY = bounds.maxY - 30
+        let btnY = content.maxY - 30
         let btnCenterY = btnY + btnSize / 2
-        closeButton?.frame = NSRect(x: bounds.maxX - 30, y: btnY, width: btnSize, height: btnSize)
-        editButton?.frame  = NSRect(x: bounds.maxX - 58, y: btnY, width: btnSize, height: btnSize)
+        closeButton?.frame = NSRect(x: content.maxX - 30, y: btnY, width: btnSize, height: btnSize)
+        editButton?.frame  = NSRect(x: content.maxX - 58, y: btnY, width: btnSize, height: btnSize)
         if let label = zoomLabel {
             let labelW = max(label.intrinsicContentSize.width + 14, 42)
             label.frame = NSRect(
-                x: bounds.maxX - 58 - labelW - 6,
+                x: content.maxX - 58 - labelW - 6,
                 y: btnY,
                 width: labelW,
                 height: btnSize
@@ -392,6 +407,10 @@ private class PinView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        if shape != nil {
+            image.draw(in: bounds, from: .zero, operation: .copy, fraction: 1.0)
+            return
+        }
         let path = NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6)
         path.addClip()
         image.draw(in: bounds, from: .zero, operation: .copy, fraction: 1.0)
