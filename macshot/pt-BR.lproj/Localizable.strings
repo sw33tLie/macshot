@@ -243,6 +243,7 @@
 "Enhance browser and Electron element snapping" = "Aprimorar encaixe de elementos de navegador e Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Constrói a árvore de acessibilidade do app alvo no modo Elemento. Desative se um navegador ou app Electron ficar lento ou tiver problemas de entrada.";
 "Capture mouse cursor in screenshot" = "Capturar cursor do mouse na captura de tela";
+"Include shadow in window captures" = "Incluir a sombra nas capturas de janelas";
 "Double-click selection to copy" = "Clique duplo na seleção para copiar";
 "Hide capture instructions" = "Ocultar instruções de captura";
 "Disable shadow outside selection" = "Desativar sombra fora da seleção";
