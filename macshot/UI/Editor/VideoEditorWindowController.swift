@@ -135,6 +135,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         stage = VideoStageView(document: editorDocument, playback: playback)
         stage.translatesAutoresizingMaskIntoConstraints = false
         transport = VideoTransportBar(target: self)
+        transport.setPreviewRate(playback.previewRate)
 
         timeline = VideoTimelineView(document: editorDocument)
         timeline.delegate = self
@@ -288,6 +289,26 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     @objc func undoAction() { stage.overlay.endTextEditing(commit: true); editorDocument.undo() }
     @objc func redoAction() { stage.overlay.endTextEditing(commit: true); editorDocument.redo() }
     @objc func togglePlayAction() { playback.togglePlay() }
+
+    @objc func showPreviewSpeedMenu(_ sender: NSView) {
+        let menu = NSMenu()
+        let rates: [Float] = [1, 1.5, 2]
+        for rate in rates {
+            let item = NSMenuItem(title: VideoTimelineView.speedLabel(Double(rate)),
+                                  action: #selector(changePreviewRate(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = rate
+            item.state = rate == playback.previewRate ? .on : .off
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY + 4), in: sender)
+    }
+
+    @objc private func changePreviewRate(_ sender: NSMenuItem) {
+        guard let rate = sender.representedObject as? Float else { return }
+        playback.previewRate = rate
+        transport.setPreviewRate(rate)
+    }
 
     @objc func toggleMuteAction() {
         editorDocument.edit([.render]) { $0.muted.toggle() }

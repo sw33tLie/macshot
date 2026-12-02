@@ -143,6 +143,7 @@ final class VideoTransportBar: NSView {
     let addButton: VideoPillButton
     let autoZoomButton: VideoPillButton
     let playButton: VideoIconButton
+    let previewSpeedButton: VideoPillButton
     let previousButton: VideoIconButton
     let nextButton: VideoIconButton
     let timeLabel = VideoEditorStyle.label("0:00.00", size: 12.5, weight: .medium)
@@ -159,6 +160,8 @@ final class VideoTransportBar: NSView {
                                          action: #selector(VideoEditorWindowController.autoZoomAction))
         playButton = VideoIconButton(symbol: "play.fill", size: 16, tooltip: L("Play"), target: target,
                                      action: #selector(VideoEditorWindowController.togglePlayAction))
+        previewSpeedButton = VideoPillButton(title: "", chevron: true, target: target,
+                                             action: #selector(VideoEditorWindowController.showPreviewSpeedMenu(_:)))
         previousButton = VideoIconButton(symbol: "backward.end.fill", size: 12, tooltip: L("Previous edit"), target: target,
                                          action: #selector(VideoEditorWindowController.previousEditAction))
         nextButton = VideoIconButton(symbol: "forward.end.fill", size: 12, tooltip: L("Next edit"), target: target,
@@ -177,17 +180,21 @@ final class VideoTransportBar: NSView {
         durationLabel.font = VideoEditorStyle.mono(13, .regular)
         playButton.cornerRadius = 17
         playButton.tint = .white
+        previewSpeedButton.toolTip = L("Speed")
         for button in [previousButton, nextButton, muteButton, zoomOutButton, zoomInButton] {
             button.widthAnchor.constraint(equalToConstant: 30).isActive = true
             button.heightAnchor.constraint(equalToConstant: 28).isActive = true
         }
         playButton.widthAnchor.constraint(equalToConstant: 36).isActive = true
         playButton.heightAnchor.constraint(equalToConstant: 34).isActive = true
-        for button in [addButton, autoZoomButton, fitButton] { button.heightAnchor.constraint(equalToConstant: 28).isActive = true }
+        for button in [addButton, autoZoomButton, previewSpeedButton, fitButton] {
+            button.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        }
 
         let left = NSStackView(views: [addButton, autoZoomButton])
         left.spacing = 8
-        let center = NSStackView(views: [timeLabel, durationLabel, NSBox.verticalDivider(), previousButton, playButton, nextButton])
+        let center = NSStackView(views: [timeLabel, durationLabel, NSBox.verticalDivider(),
+                                         previousButton, playButton, nextButton, previewSpeedButton])
         center.spacing = 6
         center.setCustomSpacing(4, after: timeLabel)
         center.setCustomSpacing(14, after: durationLabel)
@@ -225,6 +232,12 @@ final class VideoTransportBar: NSView {
         playButton.image = VideoEditorStyle.symbol(playing ? "pause.fill" : "play.fill", size: 16)
         playButton.toolTip = playing ? L("Pause") : L("Play")
         playButton.setAccessibilityLabel(playButton.toolTip)
+    }
+
+    func setPreviewRate(_ rate: Float) {
+        let label = VideoTimelineView.speedLabel(Double(rate))
+        previewSpeedButton.title = label
+        previewSpeedButton.setAccessibilityLabel("\(L("Speed")) (\(label))")
     }
 
     func setMuted(_ muted: Bool) {
