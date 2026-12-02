@@ -16,6 +16,10 @@ final class VideoEditorPlayback {
     var options = VideoRenderPlanner.Options() {
         didSet { scheduleRebuild(item: false) }
     }
+    /// Rate of the preview player, independent of timeline speed edits.
+    var previewRate: Float = 1 {
+        didSet { if isPlaying { startPlayback() } }
+    }
 
     /// Called about 60 times a second while playing, and after every seek.
     var onTime: ((Double) -> Void)?
@@ -156,7 +160,7 @@ final class VideoEditorPlayback {
         pendingSeek = nil
         let target = CMTime(seconds: mapping.compositionTime(at: sourceTime), preferredTimescale: 600_000)
         player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
-        if wasPlaying { player.play() }
+        if wasPlaying { startPlayback() }
     }
 
     /// AVPlayer does not re-render a paused frame when only the composition
@@ -190,11 +194,13 @@ final class VideoEditorPlayback {
     func play() {
         let project = document.project
         if currentSourceTime >= project.trimEnd - 0.05 || currentSourceTime < project.trimStart - 0.001 {
-            seek(toSource: project.trimStart) { [weak self] in self?.player.play() }
+            seek(toSource: project.trimStart) { [weak self] in self?.startPlayback() }
             return
         }
-        player.play()
+        startPlayback()
     }
+
+    private func startPlayback() { player.rate = previewRate }
 
     func pause() { player.pause() }
 
