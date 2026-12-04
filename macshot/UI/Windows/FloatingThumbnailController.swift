@@ -332,6 +332,8 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     private var restingAlpha: CGFloat { isEditing ? 0.5 : 1 }
     /// True while the preview is hidden from the stack until its editor closes.
     var isSuspended: Bool { editing.isSuspended }
+    /// True while the preview is tucked away in the bottom-edge drawer.
+    private(set) var isCollapsed = false
     /// False once the preview is on its way out (auto-dismiss animation or a
     /// dismiss gesture): an output must then stack a fresh preview instead of
     /// updating one that is about to disappear.
@@ -340,6 +342,8 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     var returnsToStackOnNextEditorClose: Bool { editing.returnsOnNextEditorClose }
     /// Called when the preview leaves the stack to wait for its editor.
     var onSuspended: (() -> Void)?
+    /// Called when the user swipes down or chooses "Hide Previews" to collapse the stack.
+    var onCollapse: (() -> Void)?
 
     // Action callbacks
     var onCopy:     (() -> Void)?
@@ -414,6 +418,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         view.onDismissDragChanged = { [weak self] offset in self?.updateDismissDrag(offset: offset) }
         view.onDismissDragEnded = { [weak self] offset in self?.endDismissDrag(offset: offset) }
         view.onDismissDragCancelled = { [weak self] in self?.cancelDismissDrag() }
+        view.onSwipeDownCollapse = { [weak self] in self?.onCollapse?() }
         view.onContextMenu = { [weak self] event, view in self?.showContextMenu(event: event, in: view) }
         view.onClose    = { [weak self] in self?.dismiss() }
         view.onCopy     = { [weak self] in self?.onCopy?();     self?.dismiss() }
@@ -456,7 +461,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     private func scheduleAutoDismiss() {
         dismissTask?.cancel()
         dismissTask = nil
-        guard !isEditing else { return }
+        guard !isEditing, !isCollapsed else { return }
         let seconds = UserDefaults.standard.object(forKey: "thumbnailAutoDismiss") as? Int ?? 5
         guard seconds > 0 else { return }
         let task = DispatchWorkItem { [weak self] in self?.animateOut() }
@@ -505,9 +510,9 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     }
 
     /// An output re-showed this preview's capture: give it a full auto-dismiss
-    /// period again (unless it is being edited or hovered).
+    /// period again (unless it is being edited, collapsed, or hovered).
     func restartAutoDismiss() {
-        guard window != nil, !isEditing, !isInteractiveDismissActive,
+        guard window != nil, !isEditing, !isCollapsed, !isInteractiveDismissActive,
               thumbnailView?.isHovering != true else { return }
         scheduleAutoDismiss()
     }
@@ -515,7 +520,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     /// Gray out and fade the preview while its editor is open, restore it after.
     private func updateEditingAppearance() {
         thumbnailView?.isDimmed = isEditing
-        guard let window, !isInteractiveDismissActive else { return }
+        guard let window, !isInteractiveDismissActive, !isCollapsed else { return }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.2
             window.animator().alphaValue = restingAlpha
@@ -550,6 +555,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     func dismiss() {
         dismissTask?.cancel()
         dismissTask = nil
+        isCollapsed = false
         isInteractiveDismissActive = false
         isScrollDismissHostActive = false
         dismissDragStartFrame = nil
@@ -557,6 +563,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         window?.close()
         window = nil
         thumbnailView = nil
+        onCollapse = nil
         onDismiss?()
         onDismiss = nil
     }
@@ -571,8 +578,69 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
 
     func hideWindow() { window?.orderOut(nil) }
     func showWindow() {
-        guard !isSuspended else { return }
+        guard !isSuspended, !isCollapsed else { return }
         window?.orderFront(nil)
+    }
+
+    /// Animate downward toward the bottom edge and hide, keeping the thumbnail
+    /// alive in memory with auto-dismiss paused until restored.
+    func collapseToBottom(screenFrame: NSRect) {
+        guard let window = window, !isCollapsed, !isSuspended else { return }
+        isCollapsed = true
+        pauseAutoDismiss()
+        if isInteractiveDismissActive {
+            dismissDragStartFrame = nil
+            isInteractiveDismissActive = false
+            if isScrollDismissHostActive {
+                isScrollDismissHostActive = false
+                window.setFrame(targetFrame, display: false, animate: false)
+                thumbnailView?.resetDismissContentPosition()
+            }
+        }
+        thumbnailView?.resetHoverForCollapse()
+
+        let currentFrame = targetFrame
+        let hiddenY = screenFrame.minY - currentFrame.height - 10
+        let endFrame = NSRect(x: currentFrame.minX, y: hiddenY, width: currentFrame.width, height: currentFrame.height)
+
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.22
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            window.animator().setFrame(endFrame, display: true)
+            window.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.isCollapsed else { return }
+                self.window?.orderOut(nil)
+            }
+        })
+    }
+
+    /// Animate a collapsed thumbnail back up from the bottom edge to `origin`
+    /// and resume its auto-dismiss timer.
+    func restoreFromBottom(to origin: NSPoint, screenFrame: NSRect) {
+        guard let window = window, isCollapsed else { return }
+        isCollapsed = false
+        let finalFrame = NSRect(origin: origin, size: targetFrame.size)
+        targetFrame = finalFrame
+
+        let startY = max(screenFrame.minY - finalFrame.height * 0.35, screenFrame.minY - 40)
+        let startFrame = NSRect(x: finalFrame.minX, y: startY, width: finalFrame.width, height: finalFrame.height)
+
+        window.alphaValue = 0
+        window.setFrame(startFrame, display: false, animate: false)
+        window.orderFrontRegardless()
+
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.26
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            window.animator().setFrame(finalFrame, display: true)
+            window.animator().alphaValue = restingAlpha
+        })
+
+        if !finalFrame.contains(NSEvent.mouseLocation) {
+            scheduleAutoDismiss()
+        }
     }
 
     /// Update the displayed image (e.g. after editor saves new annotations).
@@ -630,6 +698,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         menu.addItem(deleteItem)
 
         menu.addItem(NSMenuItem.separator())
+        menu.addItem(ImageContextMenu.item(title: "Hide Previews", symbolName: "chevron.down.circle", action: #selector(contextCollapse), target: self))
         menu.addItem(ImageContextMenu.item(title: L("Close All"), symbolName: "xmark.circle", action: #selector(contextCloseAll), target: self))
         menu.addItem(ImageContextMenu.item(title: L("Save All to Folder…"), symbolName: "folder", action: #selector(contextSaveAll), target: self))
 
@@ -645,6 +714,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     #endif
     @objc private func contextOpenEditor() { openEditor() }
     @objc private func contextDelete() { onDelete?(); dismiss() }
+    @objc private func contextCollapse() { onCollapse?() }
     @objc private func contextCloseAll() { onCloseAll?() }
     @objc private func contextSaveAll() { onSaveAll?() }
     @objc private func contextOCR() { onOCR?() }
@@ -690,7 +760,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     /// Animate this thumbnail to a new Y position (used when a lower thumbnail is dismissed).
     func moveTo(origin: NSPoint) {
         guard let window = window else { return }
-        guard !isInteractiveDismissActive else { return }
+        guard !isInteractiveDismissActive, !isCollapsed else { return }
         guard targetFrame.origin != origin else { return }
         let newFrame = NSRect(x: origin.x, y: origin.y, width: targetFrame.width, height: targetFrame.height)
         targetFrame = newFrame
@@ -912,6 +982,7 @@ private class ThumbnailView: NSView {
     var onDismissDragChanged: ((CGFloat) -> Void)?
     var onDismissDragEnded: ((CGFloat) -> Void)?
     var onDismissDragCancelled: (() -> Void)?
+    var onSwipeDownCollapse: (() -> Void)?
     var onContextMenu: ((NSEvent, NSView) -> Void)?
     var dismissesTowardLeft: Bool = false
     @objc dynamic var dismissContentBaseX: CGFloat = 0 {
@@ -937,6 +1008,8 @@ private class ThumbnailView: NSView {
     private var scrollDismissEndTask: DispatchWorkItem?
     private var scrollDismissGlobalMonitor: Any?
     private var scrollDismissLocalMonitor: Any?
+    private var scrollGestureTracker = ThumbnailScrollGestureTracker()
+    private var verticalTrackerResetTask: DispatchWorkItem?
     private(set) var isHovering: Bool = false
     private var trackingArea: NSTrackingArea?
 
@@ -960,17 +1033,23 @@ private class ThumbnailView: NSView {
         case exporting
     }
 
-    private struct ScrollDismissSample {
-        let rawDX: CGFloat
-        let rawDY: CGFloat
-        let didBegin: Bool
-        let didEnd: Bool
-        let hasGesturePhase: Bool
-        let isTrackpadLike: Bool
-    }
-
     deinit {
         removeScrollDismissMonitors()
+    }
+
+    func resetHoverForCollapse() {
+        isHovering = false
+        hoveredRect = .zero
+        scrollGestureTracker.reset()
+        verticalTrackerResetTask?.cancel()
+        verticalTrackerResetTask = nil
+        scrollDismissEndTask?.cancel()
+        scrollDismissEndTask = nil
+        scrollDismissOffset = 0
+        isScrollDismissing = false
+        scrollGestureStartedOnButton = false
+        removeScrollDismissMonitors()
+        needsDisplay = true
     }
 
     func resetDismissContentPosition() {
@@ -1269,10 +1348,51 @@ private class ThumbnailView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        handleScrollDismiss(sample: Self.scrollDismissSample(from: event), isOverButton: false)
+        let sample = ThumbnailScrollSample(event: event)
+        if sample.didBegin && !isScrollDismissing {
+            scrollDismissOffset = 0
+            scrollGestureStartedOnButton = false
+            scrollDismissEndTask?.cancel()
+            scrollDismissEndTask = nil
+        }
+
+        // Once horizontal swipe-to-dismiss is active, keep feeding it so vertical
+        // drift mid-dismiss never hijacks or cancels the dismiss.
+        if isScrollDismissing {
+            handleScrollDismiss(sample: sample, isOverButton: false)
+            return
+        }
+
+        let action = scrollGestureTracker.process(sample, allowHorizontal: true)
+        if !sample.hasGesturePhase && !sample.didEnd {
+            scheduleVerticalTrackerReset()
+        } else if sample.didEnd {
+            verticalTrackerResetTask?.cancel()
+            verticalTrackerResetTask = nil
+        }
+
+        switch action {
+        case .horizontalDismiss:
+            handleScrollDismiss(sample: sample, isOverButton: false)
+        case .triggerVertical(.down):
+            verticalTrackerResetTask?.cancel()
+            verticalTrackerResetTask = nil
+            onSwipeDownCollapse?()
+        case .triggerVertical(.up), .verticalInProgress, .ignore:
+            break
+        }
     }
 
-    private func handleScrollDismiss(sample: ScrollDismissSample, isOverButton: Bool?) {
+    private func scheduleVerticalTrackerReset() {
+        verticalTrackerResetTask?.cancel()
+        let task = DispatchWorkItem { [weak self] in
+            self?.scrollGestureTracker.reset()
+        }
+        verticalTrackerResetTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: task)
+    }
+
+    private func handleScrollDismiss(sample: ThumbnailScrollSample, isOverButton: Bool?) {
         guard sample.isTrackpadLike else { return }
 
         if sample.didBegin {
@@ -1291,9 +1411,9 @@ private class ThumbnailView: NSView {
             }
             return
         }
-        guard isScrollDismissing || abs(sample.rawDX) > max(0.5, abs(sample.rawDY) * 0.35) else { return }
+        guard isScrollDismissing || abs(sample.deltaX) > max(0.5, abs(sample.deltaY) * 0.35) else { return }
 
-        let directionalDelta = sample.rawDX * dismissDirection
+        let directionalDelta = sample.deltaX * dismissDirection
         if directionalDelta > 0 {
             if !isScrollDismissing {
                 isScrollDismissing = true
@@ -1350,27 +1470,11 @@ private class ThumbnailView: NSView {
         return rects.first { !$0.isEmpty && $0.contains(point) }
     }
 
-    private static func scrollDismissSample(from event: NSEvent) -> ScrollDismissSample {
-        let didEnd = event.phase.contains(.ended)
-            || event.phase.contains(.cancelled)
-            || event.momentumPhase.contains(.ended)
-            || event.momentumPhase.contains(.cancelled)
-        let hasGesturePhase = event.phase != [] || event.momentumPhase != []
-        return ScrollDismissSample(
-            rawDX: event.scrollingDeltaX,
-            rawDY: event.scrollingDeltaY,
-            didBegin: event.phase.contains(.began),
-            didEnd: didEnd,
-            hasGesturePhase: hasGesturePhase,
-            isTrackpadLike: hasGesturePhase || event.hasPreciseScrollingDeltas
-        )
-    }
-
     private func installScrollDismissMonitors() {
         guard scrollDismissGlobalMonitor == nil && scrollDismissLocalMonitor == nil else { return }
 
         scrollDismissGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            let sample = Self.scrollDismissSample(from: event)
+            let sample = ThumbnailScrollSample(event: event)
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, self.isScrollDismissing else { return }
                 self.handleScrollDismiss(sample: sample, isOverButton: nil)
@@ -1380,7 +1484,7 @@ private class ThumbnailView: NSView {
         scrollDismissLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             guard let self = self, self.isScrollDismissing else { return event }
             if let eventWindow = event.window, eventWindow === self.window { return event }
-            self.handleScrollDismiss(sample: Self.scrollDismissSample(from: event), isOverButton: nil)
+            self.handleScrollDismiss(sample: ThumbnailScrollSample(event: event), isOverButton: nil)
             return event
         }
     }
@@ -1405,7 +1509,7 @@ private class ThumbnailView: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: task)
     }
 
-    private func scrollDismissFallbackDelay(for sample: ScrollDismissSample) -> TimeInterval {
+    private func scrollDismissFallbackDelay(for sample: ThumbnailScrollSample) -> TimeInterval {
         sample.hasGesturePhase ? 0.8 : 0.45
     }
 
