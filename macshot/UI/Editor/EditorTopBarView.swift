@@ -280,6 +280,27 @@ class EditorTopBarView: NSView {
 
     @objc private func addCaptureClicked() { overlayView?.overlayDelegate?.overlayViewDidRequestAddCapture() }
 
+    private var barTracking: NSTrackingArea?
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let ta = barTracking { removeTrackingArea(ta) }
+        let ta = NSTrackingArea(rect: bounds,
+                                options: [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeAlways],
+                                owner: self, userInfo: nil)
+        addTrackingArea(ta)
+        barTracking = ta
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        overlayView?.clearDrawingCursorPreview()
+        NSCursor.arrow.set()
+    }
+    override func mouseMoved(with event: NSEvent) {
+        overlayView?.clearDrawingCursorPreview()
+        NSCursor.arrow.set()
+    }
+    override func cursorUpdate(with event: NSEvent) { NSCursor.arrow.set() }
+
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
     }

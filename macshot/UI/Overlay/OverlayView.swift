@@ -1292,9 +1292,11 @@ class OverlayView: NSView {
             return
         }
 
+        let onChrome = isPointOnChrome(point)
+
         // Stamp cursor preview — track in view coords (same as annotations)
         if currentTool == .stamp && currentStampImage != nil && state == .selected && !isRecording
-            && !showBeautifyInOptionsRow
+            && !showBeautifyInOptionsRow && !onChrome && !PopoverHelper.isMouseInsidePopover
         {
             let canvasStampPt = viewToCanvas(point)
             let hoveringStamp = annotations.reversed().contains {
@@ -1324,7 +1326,77 @@ class OverlayView: NSView {
                 oldCanvas: oldPt, newCanvas: oldPt, radius: max(40, currentStampSize / 2))
         }
 
-        // Update cursor on every mouse move
+        // Track cursor for loupe live preview (use canvas space for zoom correctness)
+        if state == .selected && currentTool == .loupe && !isRecording && !showBeautifyInOptionsRow
+            && !onChrome && !PopoverHelper.isMouseInsidePopover
+        {
+            let canvasPoint = viewToCanvas(point)
+            let hoveringLoupe = annotations.reversed().contains {
+                $0.tool == .loupe && $0.hitTest(point: canvasPoint)
+            }
+            let newPoint = hoveringLoupe ? NSPoint.zero : canvasPoint
+            if newPoint != loupeCursorPoint {
+                let oldPt = loupeCursorPoint
+                loupeCursorPoint = newPoint
+                let r = currentLoupeSize / 2 + 4
+                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: newPoint, radius: r)
+            }
+        } else if loupeCursorPoint != .zero {
+            let oldPt = loupeCursorPoint
+            loupeCursorPoint = .zero
+            let r = currentLoupeSize / 2 + 4
+            invalidateCursorPreview(oldCanvas: oldPt, newCanvas: oldPt, radius: r)
+        }
+
+        // Track cursor for pencil/marker dot preview (canvas space so it scales with zoom).
+        // Updated before updateCursorForPoint() so the invisible system cursor and drawn dot
+        // stay in sync, and suppressed over toolbar chrome/popovers so the dot never slides
+        // underneath the tool options bar.
+        let showDrawingCursor = state == .selected && !isRecording
+            && (currentTool == .pencil || currentTool == .marker)
+            && pointIsInSelection(point)
+            && !onChrome
+            && !PopoverHelper.isMouseInsidePopover
+        if showDrawingCursor {
+            let canvasPoint = viewToCanvas(point)
+            if canvasPoint != drawingCursorPoint {
+                let oldPt = drawingCursorPoint
+                let oldR = drawingCursorRadius
+                drawingCursorPoint = canvasPoint
+                // Smart marker: query line height at cursor and update preview size
+                if currentTool == .marker && smartMarkerEnabled {
+                    if let handler = toolHandlers[.marker] as? MarkerToolHandler {
+                        handler.ensureOCRCache(canvas: self)
+                        smartMarkerLineHeight = handler.textLineHeight(at: canvasPoint, canvas: self)
+                    }
+                }
+                // Invalidate both old and new positions with the larger radius
+                let newR = drawingCursorRadius
+                let r = max(oldR, newR) + 4
+                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: r)
+            }
+        } else {
+            clearDrawingCursorPreview()
+        }
+
+        // Track cursor for color sampler tool (canvas space)
+        if state == .selected && currentTool == .colorSampler && !isRecording
+            && !onChrome && !PopoverHelper.isMouseInsidePopover
+        {
+            let canvasPoint = viewToCanvas(point)
+            if canvasPoint != colorSamplerPoint {
+                let oldPt = colorSamplerPoint
+                colorSamplerPoint = canvasPoint
+                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: 200)
+            }
+        } else if colorSamplerPoint != .zero {
+            let oldPt = colorSamplerPoint
+            colorSamplerPoint = .zero
+            colorSamplerBitmap = nil
+            invalidateCursorPreview(oldCanvas: oldPt, newCanvas: oldPt, radius: 200)
+        }
+
+        // Update cursor on every mouse move (after drawingCursorPoint is updated)
         updateCursorForPoint(point)
 
         // Auto-measure: update preview as cursor moves while key is held
@@ -1349,67 +1421,18 @@ class OverlayView: NSView {
             querySnapTarget(at: screenPoint)
         }
 
-        // Track cursor for loupe live preview (use canvas space for zoom correctness)
-        if state == .selected && currentTool == .loupe && !isRecording && !showBeautifyInOptionsRow {
-            let canvasPoint = viewToCanvas(point)
-            let hoveringLoupe = annotations.reversed().contains {
-                $0.tool == .loupe && $0.hitTest(point: canvasPoint)
-            }
-            let newPoint = hoveringLoupe ? NSPoint.zero : canvasPoint
-            if newPoint != loupeCursorPoint {
-                let oldPt = loupeCursorPoint
-                loupeCursorPoint = newPoint
-                let r = currentLoupeSize / 2 + 4
-                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: newPoint, radius: r)
-            }
-        }
-
-        // Track cursor for pencil/marker dot preview (canvas space so it scales with zoom)
-        let showDrawingCursor = state == .selected && !isRecording
-            && (currentTool == .pencil || currentTool == .marker)
-            && pointIsInSelection(point)
-        if showDrawingCursor {
-            let canvasPoint = viewToCanvas(point)
-            if canvasPoint != drawingCursorPoint {
-                let oldPt = drawingCursorPoint
-                let oldR = drawingCursorRadius
-                drawingCursorPoint = canvasPoint
-                // Smart marker: query line height at cursor and update preview size
-                if currentTool == .marker && smartMarkerEnabled {
-                    if let handler = toolHandlers[.marker] as? MarkerToolHandler {
-                        handler.ensureOCRCache(canvas: self)
-                        smartMarkerLineHeight = handler.textLineHeight(at: canvasPoint, canvas: self)
-                    }
-                }
-                // Invalidate both old and new positions with the larger radius
-                let newR = drawingCursorRadius
-                let r = max(oldR, newR) + 4
-                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: r)
-            }
-        } else if drawingCursorPoint != .zero {
-            let oldPt = drawingCursorPoint
-            let r = drawingCursorRadius + 4
-            drawingCursorPoint = .zero
-            smartMarkerLineHeight = nil
-            invalidateCursorPreview(oldCanvas: oldPt, newCanvas: oldPt, radius: r)
-        }
-
-        // Track cursor for color sampler tool (canvas space)
-        if state == .selected && currentTool == .colorSampler && !isRecording {
-            let canvasPoint = viewToCanvas(point)
-            if canvasPoint != colorSamplerPoint {
-                let oldPt = colorSamplerPoint
-                colorSamplerPoint = canvasPoint
-                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: 200)
-            }
-        } else if colorSamplerPoint != .zero {
-            let oldPt = colorSamplerPoint
-            colorSamplerPoint = .zero
-            colorSamplerBitmap = nil
-            invalidateCursorPreview(oldCanvas: oldPt, newCanvas: oldPt, radius: 200)
-        }
-
         // Toolbar hover handled by ToolbarButtonView (real NSView subviews)
+    }
+
+    /// Clear the pencil/marker dot preview and invalidate its previous canvas rect.
+    /// Called when the pointer enters toolbar chrome so the dot doesn't linger under panels.
+    func clearDrawingCursorPreview() {
+        guard drawingCursorPoint != .zero else { return }
+        let oldPt = drawingCursorPoint
+        let r = drawingCursorRadius + 4
+        drawingCursorPoint = .zero
+        smartMarkerLineHeight = nil
+        invalidateCursorPreview(oldCanvas: oldPt, newCanvas: oldPt, radius: r)
     }
 
     // Custom cursors
@@ -1701,10 +1724,21 @@ class OverlayView: NSView {
     }
 
     /// Returns true if the point is over any chrome element (toolbars, options row, popovers, labels).
-    private func isPointOnChrome(_ point: NSPoint) -> Bool {
-        // In editor mode, strips are in chromeParentView — different coordinate space.
-        // Don't check them here; they handle their own hit testing as container subviews.
-        if showToolbars && !isEditorMode {
+    func isPointOnChrome(_ point: NSPoint) -> Bool {
+        if isEditorMode {
+            // In editor mode, strips, options row, and top bar live in chromeParentView
+            // (a sibling container above the NSScrollView). Convert into its coordinate space
+            // so cursor updates and drawing-dot previews recognize chrome overlays.
+            if let parent = chromeParentView, isDescendant(of: parent) || (window != nil && parent.window === window) {
+                let chromePoint = convert(point, to: parent)
+                if showToolbars {
+                    if let strip = bottomStripView, !strip.isHidden, strip.frame.contains(chromePoint) { return true }
+                    if let strip = rightStripView, !strip.isHidden, strip.frame.contains(chromePoint) { return true }
+                    if let row = toolOptionsRowView, !row.isHidden, row.frame.contains(chromePoint) { return true }
+                }
+                if let topBar = findTopBar(), !topBar.isHidden, topBar.frame.contains(chromePoint) { return true }
+            }
+        } else if showToolbars {
             // Use the shared OVERLAY-space rects, valid in both themes: in normal
             // mode they equal the strip frames; in glass mode the strips live in
             // panels (frame is panel-local), so the rects are the only truth.
