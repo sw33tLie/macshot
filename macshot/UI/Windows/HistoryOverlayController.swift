@@ -1,3 +1,4 @@
+import AVFoundation
 import Cocoa
 import QuickLookUI
 
@@ -5,18 +6,29 @@ private final class KeyablePanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-// MARK: - Filter & Pure Layout (Headless-Testable)
+// MARK: - Filter, Unified Item & Pure Layout (Headless-Testable)
 
 enum HistoryFilter: String, CaseIterable {
     case all = "All"
     case screenshots = "Screenshots"
+    case videos = "Videos"
     case gifs = "GIFs"
 
     func matches(_ entry: HistoryEntry) -> Bool {
         switch self {
         case .all: return true
-        case .screenshots: return entry.fileExtension == "png"
-        case .gifs: return entry.fileExtension == "gif"
+        case .screenshots: return entry.fileExtension.lowercased() != "gif"
+        case .videos: return false
+        case .gifs: return entry.fileExtension.lowercased() == "gif"
+        }
+    }
+
+    func matches(_ item: HistoryItem) -> Bool {
+        switch self {
+        case .all: return true
+        case .screenshots: return !item.isVideo && !item.isGIF
+        case .videos: return item.isVideo
+        case .gifs: return item.isGIF
         }
     }
 
@@ -24,9 +36,99 @@ enum HistoryFilter: String, CaseIterable {
         switch self {
         case .all: return "square.grid.2x2"
         case .screenshots: return "photo"
+        case .videos: return "video"
         case .gifs: return "play.rectangle"
         }
     }
+}
+
+enum HistoryItem {
+    case screenshot(HistoryEntry, historyIndex: Int)
+    case video(RecordingHistoryItem)
+
+    var id: String {
+        switch self {
+        case .screenshot(let entry, _): return "s:\(entry.id)"
+        case .video(let rec): return "v:\(rec.id)"
+        }
+    }
+
+    var revision: String? {
+        switch self {
+        case .screenshot(let entry, _): return entry.revision
+        case .video: return nil
+        }
+    }
+
+    var fileExtension: String {
+        switch self {
+        case .screenshot(let entry, _): return entry.fileExtension.lowercased()
+        case .video(let rec): return rec.fileExtension.lowercased()
+        }
+    }
+
+    var isVideo: Bool {
+        if case .video = self { return true }
+        return false
+    }
+
+    var isGIF: Bool {
+        fileExtension == "gif"
+    }
+
+    var timestamp: Date {
+        switch self {
+        case .screenshot(let entry, _): return entry.timestamp
+        case .video(let rec): return rec.timestamp
+        }
+    }
+
+    var sortDate: Date {
+        switch self {
+        case .screenshot(let entry, _): return entry.effectiveSortDate
+        case .video(let rec): return rec.timestamp
+        }
+    }
+
+    var timeAgoString: String {
+        switch self {
+        case .screenshot(let entry, _):
+            return entry.timeAgoString
+        case .video(let rec):
+            return Self.formatTimeAgo(rec.timestamp)
+        }
+    }
+
+    @MainActor
+    var fileURL: URL {
+        switch self {
+        case .screenshot(let entry, _):
+            return ScreenshotHistory.shared.fileURL(for: entry)
+        case .video(let rec):
+            return rec.mediaURL
+        }
+    }
+
+    static func formatTimeAgo(_ timestamp: Date) -> String {
+        guard timestamp.timeIntervalSinceReferenceDate.isFinite,
+              timestamp >= .distantPast, timestamp <= .distantFuture else { return "-" }
+        let seconds = SafeNumerics.int((-timestamp.timeIntervalSinceNow).rounded(.towardZero))
+        if seconds < 5 { return L("just now") }
+        if seconds < 60 { return String(format: L("%ds ago"), seconds) }
+        let minutes = seconds / 60
+        if minutes < 60 { return String(format: L("%dm ago"), minutes) }
+        let hours = minutes / 60
+        if hours < 24 { return String(format: L("%dh ago"), hours) }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d, HH:mm"
+        return formatter.string(from: timestamp)
+    }
+}
+
+private struct HistoryVideoMetadata {
+    let pixelWidth: Int
+    let pixelHeight: Int
+    let durationSeconds: TimeInterval
 }
 
 /// Pure geometry and hit-layout for the compact left-rail History Panel.
@@ -34,16 +136,17 @@ enum HistoryFilter: String, CaseIterable {
 /// verified in headless unit tests.
 struct HistoryPanelLayout {
     static let panelHeight: CGFloat = 172
-    static let maxPanelWidth: CGFloat = 1080
+    static let maxPanelWidth: CGFloat = 1104
     static let screenMarginX: CGFloat = 20
     static let menuBarGap: CGFloat = 6
     static let cornerRadius: CGFloat = 14
 
-    static let railWidth: CGFloat = 128
+    static let railWidth: CGFloat = 152
     static let dividerWidth: CGFloat = 1
     static let railPadding: CGFloat = 10
-    static let railRowHeight: CGFloat = 28
-    static let railRowGap: CGFloat = 4
+    static let railRowHeight: CGFloat = 25
+    static let railRowGap: CGFloat = 3
+    static let clearButtonHeight: CGFloat = 26
 
     static let cardWidth: CGFloat = 212
     static let cardHeight: CGFloat = 148
@@ -77,7 +180,7 @@ struct HistoryPanelLayout {
         return NSRect(x: x, y: 0, width: max(0, panelSize.width - x), height: panelSize.height)
     }
 
-    /// Flipped-coordinate rects for the 3 filter buttons inside the left rail.
+    /// Flipped-coordinate rects for the filter buttons inside the left rail.
     static func filterRowRects(panelHeight: CGFloat = panelHeight) -> [NSRect] {
         let w = railWidth - railPadding * 2
         return HistoryFilter.allCases.indices.map { i in
@@ -91,9 +194,9 @@ struct HistoryPanelLayout {
         let w = railWidth - railPadding * 2
         return NSRect(
             x: railPadding,
-            y: panelHeight - railPadding - railRowHeight,
+            y: panelHeight - railPadding - clearButtonHeight,
             width: w,
-            height: railRowHeight
+            height: clearButtonHeight
         )
     }
 
@@ -122,17 +225,17 @@ struct HistoryPanelLayout {
         )
     }
 
-    /// Quick action buttons (Edit, Pin, Delete) anchored to the top-right of the preview area.
-    static func quickActionRects(for cardRect: NSRect) -> (edit: NSRect, pin: NSRect, delete: NSRect) {
+    /// Quick action buttons (Edit, Pin/Reveal, Delete) anchored to the top-right of the preview area.
+    static func quickActionRects(for cardRect: NSRect) -> (edit: NSRect, secondary: NSRect, delete: NSRect) {
         let imgRect = cardImageRect(for: cardRect)
         let s = quickActionSize
         let y = imgRect.minY + quickActionInset
         let deleteX = imgRect.maxX - quickActionInset - s
-        let pinX = deleteX - quickActionGap - s
-        let editX = pinX - quickActionGap - s
+        let secondaryX = deleteX - quickActionGap - s
+        let editX = secondaryX - quickActionGap - s
         return (
             edit: NSRect(x: editX, y: y, width: s, height: s),
-            pin: NSRect(x: pinX, y: y, width: s, height: s),
+            secondary: NSRect(x: secondaryX, y: y, width: s, height: s),
             delete: NSRect(x: deleteX, y: y, width: s, height: s)
         )
     }
@@ -151,23 +254,47 @@ struct HistoryPanelLayout {
         return first...last
     }
 
-    static func filterCounts(for entries: [HistoryEntry]) -> [HistoryFilter: Int] {
-        var counts: [HistoryFilter: Int] = [.all: entries.count, .screenshots: 0, .gifs: 0]
-        for entry in entries {
-            if entry.fileExtension == "png" {
-                counts[.screenshots, default: 0] += 1
-            } else if entry.fileExtension == "gif" {
+    /// Merge screenshots and recordings into a single newest-first timeline.
+    static func mergedItems(
+        screenshots: [HistoryEntry],
+        recordings: [RecordingHistoryItem]
+    ) -> [HistoryItem] {
+        var combined: [HistoryItem] = screenshots.enumerated().map { .screenshot($0.element, historyIndex: $0.offset) }
+        combined.append(contentsOf: recordings.map { .video($0) })
+        return combined.sorted { $0.sortDate > $1.sortDate }
+    }
+
+    static func filterCounts(for items: [HistoryItem]) -> [HistoryFilter: Int] {
+        var counts: [HistoryFilter: Int] = [.all: items.count, .screenshots: 0, .videos: 0, .gifs: 0]
+        for item in items {
+            if item.isVideo {
+                counts[.videos, default: 0] += 1
+            } else if item.isGIF {
                 counts[.gifs, default: 0] += 1
+            } else {
+                counts[.screenshots, default: 0] += 1
             }
         }
         return counts
     }
+
+    static func formatDuration(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds.rounded())
+        let h = total / 3600
+        let m = (total % 3600) / 60
+        let s = total % 60
+        if h > 0 {
+            return String(format: "%d:%02d:%02d", h, m, s)
+        }
+        return String(format: "%d:%02d", m, s)
+    }
 }
 
-/// Drop-down panel showing recent screenshot history as a compact horizontal
-/// filmstrip with a left filter rail. Slides down from below the menu bar.
-/// Left-click to copy, hover buttons for quick Edit/Pin/Delete, drag out to
-/// any app, right-click for full menu, ESC or click outside to dismiss.
+/// Drop-down panel showing recent screenshot & video recording history as a
+/// compact horizontal filmstrip with a left filter rail. Slides down from below
+/// the menu bar. Left-click to copy, hover buttons for quick actions, drag out
+/// to any app, right-click for full menu, ESC or click outside to dismiss.
 final class HistoryOverlayController: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
 
     private var panel: NSPanel?
@@ -175,8 +302,9 @@ final class HistoryOverlayController: NSObject, QLPreviewPanelDataSource, QLPrev
     private var backdropWindow: NSWindow?
     var onDismiss: (() -> Void)?
 
-    // Quick Look state
-    private var quickLookEntryIndex: Int = -1
+    // Quick Look & context menu targets
+    private var quickLookFileURL: URL?
+    private var contextMenuItem: HistoryItem?
 
     private static let animationDuration: TimeInterval = 0.14
 
@@ -319,8 +447,15 @@ final class HistoryOverlayController: NSObject, QLPreviewPanelDataSource, QLPrev
 
     // MARK: - Actions
 
-    func copyAndDismiss(index: Int) {
-        ScreenshotHistory.shared.copyEntry(at: index)
+    func copyAndDismiss(item: HistoryItem) {
+        switch item {
+        case .screenshot(_, let historyIndex):
+            ScreenshotHistory.shared.copyEntry(at: historyIndex)
+        case .video(let recording):
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.writeObjects([recording.mediaURL as NSURL])
+        }
         let soundEnabled = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
         if soundEnabled {
             CaptureSound.shared.play()
@@ -328,55 +463,82 @@ final class HistoryOverlayController: NSObject, QLPreviewPanelDataSource, QLPrev
         dismiss()
     }
 
-    func deleteEntry(index: Int) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        let entry = entries[index]
-        ScreenshotHistory.shared.removeEntry(id: entry.id)
-        contentView?.loadEntries()
+    func deleteItem(_ item: HistoryItem) {
+        switch item {
+        case .screenshot(let entry, _):
+            ScreenshotHistory.shared.removeEntry(id: entry.id)
+            contentView?.loadEntries()
+        case .video(let recording):
+            let dir = recording.sessionDirectoryURL
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                _ = RecordingSessionStore.deleteRecording(sessionDirectoryURL: dir)
+                DispatchQueue.main.async {
+                    self?.contentView?.loadEntries()
+                }
+            }
+        }
     }
 
-    func openInEditor(index: Int) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        let entry = entries[index]
+    func openInEditor(item: HistoryItem) {
+        switch item {
+        case .screenshot(let entry, _):
+            if entry.hasAnnotations,
+               let editable = ScreenshotHistory.shared.loadEditableCapture(for: entry) {
+                dismiss()
+                let entryID = entry.id
+                DispatchQueue.main.async {
+                    DetachedEditorWindowController.open(
+                        image: editable.rawImage,
+                        annotations: editable.annotations,
+                        historyEntryID: entryID,
+                        editState: editable.editState
+                    )
+                }
+                return
+            }
 
-        // Try loading editable annotations + raw image first
-        if entry.hasAnnotations,
-           let editable = ScreenshotHistory.shared.loadEditableCapture(for: entry) {
+            guard let image = ScreenshotHistory.shared.loadImage(for: entry) else { return }
             dismiss()
             let entryID = entry.id
             DispatchQueue.main.async {
-                DetachedEditorWindowController.open(
-                    image: editable.rawImage,
-                    annotations: editable.annotations,
-                    historyEntryID: entryID,
-                    editState: editable.editState
-                )
+                DetachedEditorWindowController.open(image: image, historyEntryID: entryID, disableBeautify: true)
             }
-            return
-        }
 
-        // Fall back to flattened image (old entries or missing files) — beautify already baked in
-        guard let image = ScreenshotHistory.shared.loadImage(for: entry) else { return }
-        dismiss()
-        let entryID = entry.id
-        DispatchQueue.main.async {
-            DetachedEditorWindowController.open(image: image, historyEntryID: entryID, disableBeautify: true)
+        case .video(let recording):
+            let url = recording.mediaURL
+            dismiss()
+            DispatchQueue.main.async {
+                VideoEditorWindowController.open(url: url, deleteOnClose: false)
+            }
         }
     }
 
-    func pinToScreen(index: Int) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        guard let image = ScreenshotHistory.shared.loadImage(for: entries[index]) else { return }
+    func performSecondaryQuickAction(item: HistoryItem) {
+        switch item {
+        case .screenshot:
+            pinToScreen(item: item)
+        case .video(let recording):
+            let url = recording.mediaURL
+            dismiss(immediate: true)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+    }
+
+    func pinToScreen(item: HistoryItem) {
+        guard case .screenshot(let entry, _) = item,
+              let image = ScreenshotHistory.shared.loadImage(for: entry) else { return }
         dismiss()
-        // Post notification so AppDelegate handles pin creation (it owns pinControllers)
         NotificationCenter.default.post(name: .init("macshot.pinFromHistory"), object: image)
     }
 
-    func quickLook(index: Int) {
-        quickLookEntryIndex = index
+    func showInFinder(item: HistoryItem) {
+        let url = item.fileURL
+        dismiss(immediate: true)
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    func quickLook(item: HistoryItem) {
+        quickLookFileURL = item.fileURL
         dismiss()
         guard let qlPanel = QLPreviewPanel.shared() else { return }
         qlPanel.dataSource = self
@@ -385,53 +547,63 @@ final class HistoryOverlayController: NSObject, QLPreviewPanelDataSource, QLPrev
         qlPanel.makeKeyAndOrderFront(nil)
     }
 
-    func saveToFile(index: Int) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        let entry = entries[index]
-        guard let image = ScreenshotHistory.shared.loadImage(for: entry) else { return }
+    func saveToFile(item: HistoryItem) {
+        switch item {
+        case .screenshot(let entry, _):
+            guard let image = ScreenshotHistory.shared.loadImage(for: entry) else { return }
+            let template = UserDefaults.standard.string(forKey: FilenameFormatter.userDefaultsKey) ?? FilenameFormatter.defaultTemplate
+            let base = FilenameFormatter.format(template: template, date: entry.timestamp)
+            ImageSaveService.showSavePanel(
+                for: image,
+                suggestedFilename: "\(base).\(ImageEncoder.fileExtension)",
+                panelLevel: .floating
+            )
 
-        let template = UserDefaults.standard.string(forKey: FilenameFormatter.userDefaultsKey) ?? FilenameFormatter.defaultTemplate
-        let base = FilenameFormatter.format(template: template, date: entry.timestamp)
-        ImageSaveService.showSavePanel(
-            for: image,
-            suggestedFilename: "\(base).\(ImageEncoder.fileExtension)",
-            panelLevel: .floating
-        )
+        case .video(let recording):
+            let sourceURL = recording.mediaURL
+            dismiss(immediate: true)
+            let savePanel = NSSavePanel()
+            savePanel.nameFieldStringValue = sourceURL.lastPathComponent
+            savePanel.canCreateDirectories = true
+            savePanel.level = .floating
+            if savePanel.runModal() == .OK, let destURL = savePanel.url {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let fm = FileManager.default
+                    if fm.fileExists(atPath: destURL.path) {
+                        try? fm.removeItem(at: destURL)
+                    }
+                    try? fm.copyItem(at: sourceURL, to: destURL)
+                }
+            }
+        }
     }
 
     #if !OFFLINE
-    func uploadEntry(index: Int) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        guard let image = ScreenshotHistory.shared.loadImage(for: entries[index]) else { return }
+    func uploadEntry(item: HistoryItem) {
+        guard case .screenshot(let entry, _) = item,
+              let image = ScreenshotHistory.shared.loadImage(for: entry) else { return }
         dismiss()
         (NSApp.delegate as? AppDelegate)?.uploadImage(image)
     }
     #endif
 
-    func runOCR(index: Int) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        guard let image = ScreenshotHistory.shared.loadImage(for: entries[index]) else { return }
+    func runOCR(item: HistoryItem) {
+        guard case .screenshot(let entry, _) = item,
+              let image = ScreenshotHistory.shared.loadImage(for: entry) else { return }
         dismiss()
         (NSApp.delegate as? AppDelegate)?.runOCR(on: image)
     }
 
-    func transformEntry(index: Int, transform: ImageContextTransform) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        let entry = entries[index]
-        guard let image = ScreenshotHistory.shared.loadImage(for: entry),
+    func transformEntry(item: HistoryItem, transform: ImageContextTransform) {
+        guard case .screenshot(let entry, _) = item,
+              let image = ScreenshotHistory.shared.loadImage(for: entry),
               let transformed = image.macshotTransformed(transform) else { return }
         ScreenshotHistory.shared.updateEntry(id: entry.id, compositedImage: transformed, rawImage: nil, annotations: nil)
         contentView?.loadEntries()
     }
 
-    func openEntry(index: Int, with appURL: URL) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        let fileURL = ScreenshotHistory.shared.fileURL(for: entries[index])
+    func openEntry(item: HistoryItem, with appURL: URL) {
+        let fileURL = item.fileURL
         dismiss(immediate: true)
         NSWorkspace.shared.open(
             [fileURL],
@@ -440,114 +612,129 @@ final class HistoryOverlayController: NSObject, QLPreviewPanelDataSource, QLPrev
         )
     }
 
-    func shareEntry(index: Int, service: NSSharingService) {
-        let entries = ScreenshotHistory.shared.entries
-        guard index >= 0, index < entries.count else { return }
-        let fileURL = ScreenshotHistory.shared.fileURL(for: entries[index])
+    func shareEntry(item: HistoryItem, service: NSSharingService) {
+        let fileURL = item.fileURL
         dismiss(immediate: true)
         service.perform(withItems: [fileURL])
     }
 
     // MARK: - Context Menu
 
-    func showContextMenu(for globalIndex: Int, at point: NSPoint, in view: NSView) {
-        let entries = ScreenshotHistory.shared.entries
-        guard globalIndex >= 0, globalIndex < entries.count else { return }
-        let fileURL = ScreenshotHistory.shared.fileURL(for: entries[globalIndex])
-
+    func showContextMenu(for item: HistoryItem, at point: NSPoint, in view: NSView) {
+        contextMenuItem = item
+        let fileURL = item.fileURL
         let menu = NSMenu()
 
         let copyItem = ImageContextMenu.item(title: L("Copy"), symbolName: "doc.on.doc", action: #selector(contextCopy(_:)), target: self, keyEquivalent: "c")
         copyItem.keyEquivalentModifierMask = [.command]
-        copyItem.tag = globalIndex
         menu.addItem(copyItem)
 
         let saveItem = ImageContextMenu.item(title: L("Save As..."), symbolName: "square.and.arrow.down", action: #selector(contextSave(_:)), target: self, keyEquivalent: "s")
         saveItem.keyEquivalentModifierMask = [.command]
-        saveItem.tag = globalIndex
         menu.addItem(saveItem)
 
         menu.addItem(NSMenuItem.separator())
 
         let editorItem = ImageContextMenu.item(title: L("Open in Editor"), symbolName: "pencil", action: #selector(contextOpenEditor(_:)), target: self, keyEquivalent: "e")
         editorItem.keyEquivalentModifierMask = [.command]
-        editorItem.tag = globalIndex
         menu.addItem(editorItem)
 
-        let pinItem = ImageContextMenu.item(title: L("Pin to Screen"), symbolName: "pin.fill", action: #selector(contextPin(_:)), target: self)
-        pinItem.tag = globalIndex
-        menu.addItem(pinItem)
+        if !item.isVideo {
+            let pinItem = ImageContextMenu.item(title: L("Pin to Screen"), symbolName: "pin.fill", action: #selector(contextPin(_:)), target: self)
+            menu.addItem(pinItem)
 
-        #if !OFFLINE
-        let uploadItem = ImageContextMenu.item(title: L("Upload"), symbolName: "icloud.and.arrow.up", action: #selector(contextUpload(_:)), target: self)
-        uploadItem.tag = globalIndex
-        menu.addItem(uploadItem)
-        #endif
+            #if !OFFLINE
+            let uploadItem = ImageContextMenu.item(title: L("Upload"), symbolName: "icloud.and.arrow.up", action: #selector(contextUpload(_:)), target: self)
+            menu.addItem(uploadItem)
+            #endif
+        }
 
         let qlItem = ImageContextMenu.item(title: L("Quick Look"), symbolName: "eye", action: #selector(contextQuickLook(_:)), target: self, keyEquivalent: " ")
         qlItem.keyEquivalentModifierMask = []
-        qlItem.tag = globalIndex
         menu.addItem(qlItem)
 
-        let ocrItem = ImageContextMenu.item(title: L("Run OCR & QR"), symbolName: "text.viewfinder", action: #selector(contextOCR(_:)), target: self)
-        ocrItem.tag = globalIndex
-        menu.addItem(ocrItem)
+        let finderItem = ImageContextMenu.item(title: L("Show in Finder"), symbolName: "folder", action: #selector(contextShowInFinder(_:)), target: self)
+        menu.addItem(finderItem)
 
-        menu.addItem(NSMenuItem.separator())
-        ImageContextMenu.addTransformItems(to: menu, target: self, action: #selector(contextTransform(_:)), representedObject: globalIndex)
+        if !item.isVideo {
+            let ocrItem = ImageContextMenu.item(title: L("Run OCR & QR"), symbolName: "text.viewfinder", action: #selector(contextOCR(_:)), target: self)
+            menu.addItem(ocrItem)
+
+            menu.addItem(NSMenuItem.separator())
+            ImageContextMenu.addTransformItems(to: menu, target: self, action: #selector(contextTransform(_:)), representedObject: nil)
+        }
 
         menu.addItem(NSMenuItem.separator())
         let openWith = ImageContextMenu.openWithItem(fileURL: fileURL, target: self, action: #selector(contextOpenWith(_:)))
-        openWith.submenu?.items.forEach { $0.tag = globalIndex }
         menu.addItem(openWith)
 
         let share = ImageContextMenu.shareItem(fileURL: fileURL, target: self, action: #selector(contextShare(_:)))
-        share.submenu?.items.forEach { $0.tag = globalIndex }
         menu.addItem(share)
 
         menu.addItem(NSMenuItem.separator())
 
         let deleteItem = ImageContextMenu.item(title: L("Delete"), symbolName: "trash", action: #selector(contextDelete(_:)), target: self, keyEquivalent: "\u{8}")
         deleteItem.keyEquivalentModifierMask = []
-        deleteItem.tag = globalIndex
         menu.addItem(deleteItem)
 
-        NSMenu.popUpContextMenu(menu, with: NSApp.currentEvent!, for: view)
+        if let event = NSApp.currentEvent {
+            NSMenu.popUpContextMenu(menu, with: event, for: view)
+        }
     }
 
-    @objc private func contextCopy(_ sender: NSMenuItem) { copyAndDismiss(index: sender.tag) }
-    @objc private func contextSave(_ sender: NSMenuItem) { saveToFile(index: sender.tag) }
-    @objc private func contextOpenEditor(_ sender: NSMenuItem) { openInEditor(index: sender.tag) }
-    @objc private func contextPin(_ sender: NSMenuItem) { pinToScreen(index: sender.tag) }
+    @objc private func contextCopy(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { copyAndDismiss(item: item) }
+    }
+    @objc private func contextSave(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { saveToFile(item: item) }
+    }
+    @objc private func contextOpenEditor(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { openInEditor(item: item) }
+    }
+    @objc private func contextPin(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { pinToScreen(item: item) }
+    }
+    @objc private func contextShowInFinder(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { showInFinder(item: item) }
+    }
     #if !OFFLINE
-    @objc private func contextUpload(_ sender: NSMenuItem) { uploadEntry(index: sender.tag) }
+    @objc private func contextUpload(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { uploadEntry(item: item) }
+    }
     #endif
-    @objc private func contextQuickLook(_ sender: NSMenuItem) { quickLook(index: sender.tag) }
-    @objc private func contextOCR(_ sender: NSMenuItem) { runOCR(index: sender.tag) }
-    @objc private func contextDelete(_ sender: NSMenuItem) { deleteEntry(index: sender.tag) }
+    @objc private func contextQuickLook(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { quickLook(item: item) }
+    }
+    @objc private func contextOCR(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { runOCR(item: item) }
+    }
+    @objc private func contextDelete(_ sender: NSMenuItem) {
+        if let item = contextMenuItem { deleteItem(item) }
+    }
     @objc private func contextTransform(_ sender: NSMenuItem) {
-        guard let index = sender.representedObject as? Int,
+        guard let item = contextMenuItem,
               let transform = ImageContextTransform(rawValue: sender.tag) else { return }
-        transformEntry(index: index, transform: transform)
+        transformEntry(item: item, transform: transform)
     }
     @objc private func contextOpenWith(_ sender: NSMenuItem) {
-        guard let appURL = sender.representedObject as? URL else { return }
-        openEntry(index: sender.tag, with: appURL)
+        guard let item = contextMenuItem,
+              let appURL = sender.representedObject as? URL else { return }
+        openEntry(item: item, with: appURL)
     }
     @objc private func contextShare(_ sender: NSMenuItem) {
-        guard let service = sender.representedObject as? NSSharingService else { return }
-        shareEntry(index: sender.tag, service: service)
+        guard let item = contextMenuItem,
+              let service = sender.representedObject as? NSSharingService else { return }
+        shareEntry(item: item, service: service)
     }
 
     // MARK: - QLPreviewPanelDataSource
 
-    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { 1 }
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int {
+        quickLookFileURL == nil ? 0 : 1
+    }
 
     func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
-        let entries = ScreenshotHistory.shared.entries
-        guard quickLookEntryIndex >= 0, quickLookEntryIndex < entries.count else { return nil }
-        let entry = entries[quickLookEntryIndex]
-        return ScreenshotHistory.shared.fileURL(for: entry) as NSURL?
+        quickLookFileURL as NSURL?
     }
 }
 
@@ -648,7 +835,7 @@ private final class EdgeFadeOverlayView: NSView {
 private final class HistoryRailView: NSView {
     var activeFilter: HistoryFilter = .all { didSet { needsDisplay = true } }
     var counts: [HistoryFilter: Int] = [:] { didSet { needsDisplay = true } }
-    var hasEntries: Bool = false { didSet { needsDisplay = true } }
+    var hasClearableScreenshots: Bool = false { didSet { needsDisplay = true } }
     var onSelectFilter: ((HistoryFilter) -> Void)?
     var onClearHistory: (() -> Void)?
 
@@ -680,6 +867,7 @@ private final class HistoryRailView: NSView {
         switch filter {
         case .all: return L("All")
         case .screenshots: return L("Screenshots")
+        case .videos: return L("Videos")
         case .gifs: return L("GIFs")
         }
     }
@@ -726,7 +914,7 @@ private final class HistoryRailView: NSView {
             let countX = rect.maxX - 8 - countSize.width
             countStr.draw(at: NSPoint(x: countX, y: rect.midY - countSize.height / 2), withAttributes: countAttrs)
 
-            // Label (clipped before count)
+            // Label (fits cleanly inside 152pt rail, clips gracefully for very long translations)
             let labelX = iconRect.maxX + 6
             let maxLabelW = max(12, countX - labelX - 4)
             let labelParagraph = NSMutableParagraphStyle()
@@ -752,7 +940,7 @@ private final class HistoryRailView: NSView {
 
         // Clear History button
         let clearColor: NSColor
-        if !hasEntries {
+        if !hasClearableScreenshots {
             clearColor = fg.withAlphaComponent(0.25)
         } else if isClearHovered {
             NSColor.systemRed.withAlphaComponent(isLight ? 0.14 : 0.18).setFill()
@@ -810,7 +998,7 @@ private final class HistoryRailView: NSView {
         let filterRects = HistoryPanelLayout.filterRowRects(panelHeight: bounds.height)
         let newFilterHover = filterRects.firstIndex { $0.contains(p) } ?? -1
         let clearRect = HistoryPanelLayout.clearButtonRect(panelHeight: bounds.height)
-        let newClearHover = hasEntries && clearRect.contains(p)
+        let newClearHover = hasClearableScreenshots && clearRect.contains(p)
 
         if newFilterHover != hoveredFilterIndex || newClearHover != isClearHovered {
             hoveredFilterIndex = newFilterHover
@@ -844,7 +1032,7 @@ private final class HistoryRailView: NSView {
             return
         }
         let clearRect = HistoryPanelLayout.clearButtonRect(panelHeight: bounds.height)
-        if hasEntries && clearRect.contains(p) {
+        if hasClearableScreenshots && clearRect.contains(p) {
             onClearHistory?()
         }
     }
@@ -854,7 +1042,7 @@ private final class HistoryRailView: NSView {
 
 private enum HistoryQuickAction: Equatable {
     case edit
-    case pin
+    case secondary // Pin for screenshots, Show in Finder for videos
     case delete
 }
 
@@ -911,15 +1099,16 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
 
         for fi in range {
             let globalIndex = filteredIndices[fi]
-            guard pv.entries.indices.contains(globalIndex) else { continue }
-            let entry = pv.entries[globalIndex]
+            guard pv.items.indices.contains(globalIndex) else { continue }
+            let item = pv.items[globalIndex]
             let rect = HistoryPanelLayout.cardFrame(at: fi)
             let isHovered = (fi == hoveredIndex)
             let isSelected = (fi == pv.selectedIndex)
             drawCard(
-                entry: entry,
+                item: item,
                 rect: rect,
-                preview: pv.cachedPreview(for: entry),
+                preview: pv.cachedPreview(for: item),
+                videoMeta: pv.cachedVideoMetadata(for: item),
                 isHovered: isHovered,
                 isSelected: isSelected,
                 hoveredAction: isHovered ? hoveredQuickAction : nil
@@ -928,9 +1117,10 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
     }
 
     private func drawCard(
-        entry: HistoryEntry,
+        item: HistoryItem,
         rect: NSRect,
         preview: NSImage?,
+        videoMeta: HistoryVideoMetadata?,
         isHovered: Bool,
         isSelected: Bool,
         hoveredAction: HistoryQuickAction?
@@ -978,7 +1168,7 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
             }
 
             NSGraphicsContext.current?.saveGraphicsState()
-            imgClip.setClip()
+            imgClip.addClip()
             img.draw(
                 in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0,
                 respectFlipped: true,
@@ -987,25 +1177,23 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
             NSGraphicsContext.current?.restoreGraphicsState()
         }
 
-        // GIF badge (top-left of image area)
-        if entry.fileExtension == "gif" {
-            let badgeFont = NSFont.systemFont(ofSize: 9, weight: .bold)
-            let badgeText = "GIF" as NSString
-            let badgeAttrs: [NSAttributedString.Key: Any] = [
-                .font: badgeFont,
-                .foregroundColor: NSColor.white,
-            ]
-            let ts = badgeText.size(withAttributes: badgeAttrs)
-            let badgeRect = NSRect(x: imgArea.minX + 6, y: imgArea.minY + 6, width: ts.width + 10, height: ts.height + 4)
-            NSColor.black.withAlphaComponent(0.65).setFill()
-            NSBezierPath(roundedRect: badgeRect, xRadius: 4, yRadius: 4).fill()
-            badgeText.draw(at: NSPoint(x: badgeRect.minX + 5, y: badgeRect.minY + 2), withAttributes: badgeAttrs)
+        // Type badge (GIF or Video duration + subtle play badge)
+        if item.isGIF {
+            drawMediaBadge("GIF", at: NSPoint(x: imgArea.minX + 6, y: imgArea.minY + 6))
+        } else if item.isVideo {
+            let badgeLabel = videoMeta.map { HistoryPanelLayout.formatDuration($0.durationSeconds) }
+                ?? item.fileExtension.uppercased()
+            drawMediaBadge(badgeLabel, at: NSPoint(x: imgArea.minX + 6, y: imgArea.minY + 6))
+
+            if !isHovered {
+                drawCenterPlayBadge(in: imgArea)
+            }
         }
 
         // Hover overlay: quick action buttons (top-right) + subtle bottom hint pill
         if isHovered {
             NSGraphicsContext.current?.saveGraphicsState()
-            imgClip.setClip()
+            imgClip.addClip()
             NSColor.black.withAlphaComponent(0.22).setFill()
             imgArea.fill()
 
@@ -1017,9 +1205,9 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
                 isDestructive: false
             )
             drawQuickActionButton(
-                symbol: "pin.fill",
-                rect: actions.pin,
-                isHovered: hoveredAction == .pin,
+                symbol: item.isVideo ? "folder" : "pin.fill",
+                rect: actions.secondary,
+                isHovered: hoveredAction == .secondary,
                 isDestructive: false
             )
             drawQuickActionButton(
@@ -1053,11 +1241,22 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
             NSGraphicsContext.current?.restoreGraphicsState()
         }
 
-        // Compact footer: dimensions left, relative time right
+        // Compact footer: dimensions (or format) left, relative time right
         let footerY = rect.maxY - HistoryPanelLayout.cardFooterHeight
         let footerFont = NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .medium)
-        let dimsStr = "\(entry.pixelWidth) × \(entry.pixelHeight)" as NSString
-        let timeStr = entry.timeAgoString as NSString
+        let leftMeta: String
+        switch item {
+        case .screenshot(let entry, _):
+            leftMeta = "\(entry.pixelWidth) × \(entry.pixelHeight)"
+        case .video(let rec):
+            if let meta = videoMeta, meta.pixelWidth > 0, meta.pixelHeight > 0 {
+                leftMeta = "\(meta.pixelWidth) × \(meta.pixelHeight)"
+            } else {
+                leftMeta = rec.fileExtension.uppercased()
+            }
+        }
+        let dimsStr = leftMeta as NSString
+        let timeStr = item.timeAgoString as NSString
         let dimsAttrs: [NSAttributedString.Key: Any] = [
             .font: footerFont,
             .foregroundColor: fg.withAlphaComponent(lifted ? 0.85 : 0.55),
@@ -1071,6 +1270,45 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
         let textY = footerY + (HistoryPanelLayout.cardFooterHeight - dimsSize.height) / 2
         dimsStr.draw(at: NSPoint(x: rect.minX + 8, y: textY), withAttributes: dimsAttrs)
         timeStr.draw(at: NSPoint(x: rect.maxX - 8 - timeSize.width, y: textY), withAttributes: timeAttrs)
+    }
+
+    private func drawMediaBadge(_ text: String, at origin: NSPoint) {
+        let badgeFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold)
+        let badgeText = text as NSString
+        let badgeAttrs: [NSAttributedString.Key: Any] = [
+            .font: badgeFont,
+            .foregroundColor: NSColor.white,
+        ]
+        let ts = badgeText.size(withAttributes: badgeAttrs)
+        let badgeRect = NSRect(x: origin.x, y: origin.y, width: ts.width + 10, height: ts.height + 4)
+        NSColor.black.withAlphaComponent(0.68).setFill()
+        NSBezierPath(roundedRect: badgeRect, xRadius: 4, yRadius: 4).fill()
+        badgeText.draw(at: NSPoint(x: badgeRect.minX + 5, y: badgeRect.minY + 2), withAttributes: badgeAttrs)
+    }
+
+    private func drawCenterPlayBadge(in imgArea: NSRect) {
+        let d: CGFloat = 28
+        let circleRect = NSRect(x: imgArea.midX - d / 2, y: imgArea.midY - d / 2, width: d, height: d)
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        let circle = NSBezierPath(ovalIn: circleRect)
+        circle.fill()
+        NSColor.white.withAlphaComponent(0.28).setStroke()
+        circle.lineWidth = 0.75
+        circle.stroke()
+
+        guard let sym = NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .semibold)) else { return }
+        let tinted = NSImage(size: sym.size, flipped: false) { drawRect in
+            NSColor.white.withAlphaComponent(0.92).setFill()
+            drawRect.fill()
+            sym.draw(in: drawRect, from: .zero, operation: .destinationIn, fraction: 1.0)
+            return true
+        }
+        let s = tinted.size
+        tinted.draw(
+            in: NSRect(x: circleRect.midX - s.width / 2 + 1, y: circleRect.midY - s.height / 2, width: s.width, height: s.height),
+            from: .zero, operation: .sourceOver, fraction: 1.0, respectFlipped: true, hints: nil
+        )
     }
 
     private func drawQuickActionButton(
@@ -1134,7 +1372,7 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
         guard cardIndex >= 0 else { return nil }
         let actions = HistoryPanelLayout.quickActionRects(for: HistoryPanelLayout.cardFrame(at: cardIndex))
         if actions.edit.contains(point) { return .edit }
-        if actions.pin.contains(point) { return .pin }
+        if actions.secondary.contains(point) { return .secondary }
         if actions.delete.contains(point) { return .delete }
         return nil
     }
@@ -1200,19 +1438,21 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
               mouseDownCardIndex < pv.filteredIndices.count else { return }
 
         let globalIndex = pv.filteredIndices[mouseDownCardIndex]
+        guard pv.items.indices.contains(globalIndex) else { return }
+        let item = pv.items[globalIndex]
         let point = convert(event.locationInWindow, from: nil)
 
         if let action = mouseDownQuickAction {
             guard quickAction(at: point, in: mouseDownCardIndex) == action else { return }
             switch action {
-            case .edit: pv.controller?.openInEditor(index: globalIndex)
-            case .pin: pv.controller?.pinToScreen(index: globalIndex)
-            case .delete: pv.controller?.deleteEntry(index: globalIndex)
+            case .edit: pv.controller?.openInEditor(item: item)
+            case .secondary: pv.controller?.performSecondaryQuickAction(item: item)
+            case .delete: pv.controller?.deleteItem(item)
             }
             return
         }
 
-        pv.controller?.copyAndDismiss(index: globalIndex)
+        pv.controller?.copyAndDismiss(item: item)
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -1220,7 +1460,8 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
         let clickedCard = cardIndex(at: point)
         guard let pv = panelView, clickedCard >= 0, clickedCard < pv.filteredIndices.count else { return }
         let globalIndex = pv.filteredIndices[clickedCard]
-        pv.controller?.showContextMenu(for: globalIndex, at: point, in: self)
+        guard pv.items.indices.contains(globalIndex) else { return }
+        pv.controller?.showContextMenu(for: pv.items[globalIndex], at: point, in: self)
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
@@ -1237,13 +1478,13 @@ private final class HistoryStripDocumentView: NSView, NSDraggingSource {
               filterIndex >= 0,
               filterIndex < pv.filteredIndices.count else { return }
         let globalIndex = pv.filteredIndices[filterIndex]
-        guard pv.entries.indices.contains(globalIndex) else { return }
-        let entry = pv.entries[globalIndex]
-        let fileURL = ScreenshotHistory.shared.fileURL(for: entry) as NSURL
+        guard pv.items.indices.contains(globalIndex) else { return }
+        let item = pv.items[globalIndex]
+        let fileURL = item.fileURL as NSURL
 
         let dragItem = NSDraggingItem(pasteboardWriter: fileURL)
         let cardRect = HistoryPanelLayout.cardFrame(at: filterIndex)
-        if let preview = pv.cachedPreview(for: entry) {
+        if let preview = pv.cachedPreview(for: item) {
             dragItem.setDraggingFrame(cardRect, contents: preview)
         }
 
@@ -1258,10 +1499,14 @@ private final class HistoryPanelView: NSView {
 
     weak var controller: HistoryOverlayController?
 
-    private(set) var entries: [HistoryEntry] = []
+    private(set) var items: [HistoryItem] = []
     private(set) var filteredIndices: [Int] = []
+    private var recordings: [RecordingHistoryItem] = []
+    private var recordingScanToken = UUID()
+
     /// Bounded preview cache (MRU LRU eviction, dropped on dismiss).
     private var previews: [String: NSImage] = [:]
+    private var videoMetadata: [String: HistoryVideoMetadata] = [:]
     private var previewLRU: [String] = []
     private var previewLoadsInFlight: [String: UUID] = [:]
     private static let previewCacheLimit = 150
@@ -1388,21 +1633,45 @@ private final class HistoryPanelView: NSView {
     // MARK: - Data Loading & Filtering
 
     func loadEntries() {
-        let updated = ScreenshotHistory.shared.entries
+        rebuildMergedItems(screenshots: ScreenshotHistory.shared.entries, recordings: recordings)
+
+        let token = UUID()
+        recordingScanToken = token
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let scanned = RecordingSessionStore.listCompletedRecordings()
+            DispatchQueue.main.async {
+                guard let self, self.recordingScanToken == token else { return }
+                if scanned != self.recordings {
+                    self.recordings = scanned
+                    self.rebuildMergedItems(
+                        screenshots: ScreenshotHistory.shared.entries,
+                        recordings: scanned
+                    )
+                }
+            }
+        }
+    }
+
+    private func rebuildMergedItems(
+        screenshots: [HistoryEntry],
+        recordings: [RecordingHistoryItem]
+    ) {
+        let updated = HistoryPanelLayout.mergedItems(screenshots: screenshots, recordings: recordings)
         let updatedByID = Dictionary(uniqueKeysWithValues: updated.map { ($0.id, $0) })
-        let changedIDs = Set(entries.compactMap { old -> String? in
+        let changedIDs = Set(items.compactMap { old -> String? in
             guard let new = updatedByID[old.id],
                   new.revision == old.revision else { return old.id }
             return nil
         })
         for id in changedIDs {
             previews.removeValue(forKey: id)
+            videoMetadata.removeValue(forKey: id)
             previewLoadsInFlight.removeValue(forKey: id)
         }
         previewLRU.removeAll { changedIDs.contains($0) }
-        entries = updated
-        railView.counts = HistoryPanelLayout.filterCounts(for: entries)
-        railView.hasEntries = !entries.isEmpty
+        items = updated
+        railView.counts = HistoryPanelLayout.filterCounts(for: items)
+        railView.hasClearableScreenshots = !screenshots.isEmpty
         applyFilter()
         prefetchPreviewsAroundVisible()
     }
@@ -1416,8 +1685,8 @@ private final class HistoryPanelView: NSView {
     }
 
     private func applyFilter() {
-        filteredIndices = entries.enumerated().compactMap { (i, entry) in
-            activeFilter.matches(entry) ? i : nil
+        filteredIndices = items.enumerated().compactMap { (i, item) in
+            activeFilter.matches(item) ? i : nil
         }
         selectedIndex = filteredIndices.isEmpty ? -1 : 0
         layoutStripDocument()
@@ -1442,38 +1711,90 @@ private final class HistoryPanelView: NSView {
         }
     }
 
-    // MARK: - Lazy Preview Loading
+    // MARK: - Lazy Preview Loading (Images + Video First Frame)
 
-    func cachedPreview(for entry: HistoryEntry) -> NSImage? {
-        if let img = previews[entry.id] {
-            if let pos = previewLRU.firstIndex(of: entry.id) {
+    func cachedPreview(for item: HistoryItem) -> NSImage? {
+        if let img = previews[item.id] {
+            if let pos = previewLRU.firstIndex(of: item.id) {
                 previewLRU.remove(at: pos)
             }
-            previewLRU.append(entry.id)
+            previewLRU.append(item.id)
             return img
         }
-        requestPreviewIfNeeded(for: entry)
+        requestPreviewIfNeeded(for: item)
         return nil
     }
 
-    private func requestPreviewIfNeeded(for entry: HistoryEntry) {
-        let id = entry.id
+    func cachedVideoMetadata(for item: HistoryItem) -> HistoryVideoMetadata? {
+        videoMetadata[item.id]
+    }
+
+    private func requestPreviewIfNeeded(for item: HistoryItem) {
+        let id = item.id
         guard previews[id] == nil, previewLoadsInFlight[id] == nil else { return }
         let token = UUID()
         previewLoadsInFlight[id] = token
-        let urls = ScreenshotHistory.shared.previewURLs(for: entry)
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let pixels = HistoryImageSnapshot.preview(at: urls)
-            DispatchQueue.main.async {
-                guard let self, self.previewLoadsInFlight[id] == token else { return }
-                self.previewLoadsInFlight.removeValue(forKey: id)
-                guard let pixels else { return }
-                self.previews[id] = NSImage(cgImage: pixels, size: .zero)
-                self.previewLRU.append(id)
-                self.evictPreviewsIfNeeded()
-                self.documentView.needsDisplay = true
+
+        switch item {
+        case .screenshot(let entry, _):
+            let urls = ScreenshotHistory.shared.previewURLs(for: entry)
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let pixels = HistoryImageSnapshot.preview(at: urls)
+                DispatchQueue.main.async {
+                    guard let self, self.previewLoadsInFlight[id] == token else { return }
+                    self.previewLoadsInFlight.removeValue(forKey: id)
+                    guard let pixels else { return }
+                    self.previews[id] = NSImage(cgImage: pixels, size: .zero)
+                    self.previewLRU.append(id)
+                    self.evictPreviewsIfNeeded()
+                    self.documentView.needsDisplay = true
+                }
+            }
+
+        case .video(let recording):
+            let url = recording.mediaURL
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let (cgImage, meta) = Self.extractVideoPreview(at: url)
+                DispatchQueue.main.async {
+                    guard let self, self.previewLoadsInFlight[id] == token else { return }
+                    self.previewLoadsInFlight.removeValue(forKey: id)
+                    if let meta {
+                        self.videoMetadata[id] = meta
+                    }
+                    if let cgImage {
+                        self.previews[id] = NSImage(cgImage: cgImage, size: .zero)
+                        self.previewLRU.append(id)
+                        self.evictPreviewsIfNeeded()
+                    }
+                    self.documentView.needsDisplay = true
+                }
             }
         }
+    }
+
+    private nonisolated static func extractVideoPreview(at url: URL) -> (CGImage?, HistoryVideoMetadata?) {
+        let asset = AVURLAsset(url: url)
+        let durationSeconds = CMTimeGetSeconds(asset.duration)
+        let validDuration = durationSeconds.isFinite && durationSeconds >= 0 ? durationSeconds : 0
+
+        var width = 0
+        var height = 0
+        if let track = asset.tracks(withMediaType: .video).first {
+            let transformed = track.naturalSize.applying(track.preferredTransform)
+            width = Int(abs(transformed.width).rounded())
+            height = Int(abs(transformed.height).rounded())
+        }
+        let meta = HistoryVideoMetadata(pixelWidth: width, pixelHeight: height, durationSeconds: validDuration)
+
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 480, height: 320)
+
+        let sampleSeconds = validDuration > 0.6 ? min(0.5, validDuration / 3) : 0
+        let sampleTime = CMTime(seconds: sampleSeconds, preferredTimescale: 600)
+        let image = (try? generator.copyCGImage(at: sampleTime, actualTime: nil))
+            ?? (try? generator.copyCGImage(at: .zero, actualTime: nil))
+        return (image, meta)
     }
 
     private func evictPreviewsIfNeeded() {
@@ -1503,8 +1824,8 @@ private final class HistoryPanelView: NSView {
         var ids: Set<String> = []
         for fi in lo...hi {
             let globalIndex = filteredIndices[fi]
-            if globalIndex < entries.count {
-                ids.insert(entries[globalIndex].id)
+            if globalIndex < items.count {
+                ids.insert(items[globalIndex].id)
             }
         }
         return ids
@@ -1513,10 +1834,10 @@ private final class HistoryPanelView: NSView {
     private func prefetchPreviewsAroundVisible() {
         let ids = currentVisibleAndPrefetchIDs()
         guard !ids.isEmpty else { return }
-        let entriesByID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         for id in ids {
-            if let entry = entriesByID[id] {
-                requestPreviewIfNeeded(for: entry)
+            if let item = itemsByID[id] {
+                requestPreviewIfNeeded(for: item)
             }
         }
     }
@@ -1560,6 +1881,9 @@ private final class HistoryPanelView: NSView {
                 selectFilter(.screenshots)
                 return
             case "3":
+                selectFilter(.videos)
+                return
+            case "4":
                 selectFilter(.gifs)
                 return
             default:
@@ -1625,33 +1949,35 @@ private final class HistoryPanelView: NSView {
         updateEdgeFades()
     }
 
-    private func globalIndexForSelected() -> Int? {
+    private func selectedItem() -> HistoryItem? {
         guard selectedIndex >= 0, selectedIndex < filteredIndices.count else { return nil }
-        return filteredIndices[selectedIndex]
+        let globalIndex = filteredIndices[selectedIndex]
+        guard items.indices.contains(globalIndex) else { return nil }
+        return items[globalIndex]
     }
 
     private func activateSelectedForCopy() {
-        guard let idx = globalIndexForSelected() else { return }
-        controller?.copyAndDismiss(index: idx)
+        guard let item = selectedItem() else { return }
+        controller?.copyAndDismiss(item: item)
     }
 
     private func activateSelectedForOpenEditor() {
-        guard let idx = globalIndexForSelected() else { return }
-        controller?.openInEditor(index: idx)
+        guard let item = selectedItem() else { return }
+        controller?.openInEditor(item: item)
     }
 
     private func activateSelectedForSave() {
-        guard let idx = globalIndexForSelected() else { return }
-        controller?.saveToFile(index: idx)
+        guard let item = selectedItem() else { return }
+        controller?.saveToFile(item: item)
     }
 
     private func activateSelectedForQuickLook() {
-        guard let idx = globalIndexForSelected() else { return }
-        controller?.quickLook(index: idx)
+        guard let item = selectedItem() else { return }
+        controller?.quickLook(item: item)
     }
 
     private func activateSelectedForDelete() {
-        guard let idx = globalIndexForSelected() else { return }
-        controller?.deleteEntry(index: idx)
+        guard let item = selectedItem() else { return }
+        controller?.deleteItem(item)
     }
 }
