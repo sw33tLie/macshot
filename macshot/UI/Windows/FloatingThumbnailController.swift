@@ -305,6 +305,235 @@ private enum ThumbnailDismissGesture {
     case scroll
 }
 
+/// Threshold and progress geometry for interactive swipe/drag dismissal of a
+/// floating preview. Pure so it can be tested headless.
+struct ThumbnailDismissMetrics {
+    static func completionThreshold(forWidth width: CGFloat) -> CGFloat {
+        min(max(width * 0.15, 24), 48)
+    }
+
+    static func progressDistance(forWidth width: CGFloat) -> CGFloat {
+        completionThreshold(forWidth: width) * 1.4
+    }
+
+    static func shouldDismiss(offset: CGFloat, width: CGFloat) -> Bool {
+        offset >= completionThreshold(forWidth: width)
+    }
+}
+
+/// Single scroll-wheel sample normalized for trackpad swipe-to-dismiss logic.
+struct ThumbnailScrollDismissSample: Equatable, Sendable {
+    let rawDX: CGFloat
+    let rawDY: CGFloat
+    let didBegin: Bool
+    let didEnd: Bool
+    let hasGesturePhase: Bool
+    let isTrackpadLike: Bool
+}
+
+/// Pure state machine for two-finger trackpad swipe-to-dismiss on a floating
+/// preview. Tracks both edgeward and reverse (pull-back) deltas so pulling back
+/// smoothly restores the preview and cancels dismissal instead of leaving it
+/// shifted or stuck.
+struct ThumbnailScrollDismissState: Equatable, Sendable {
+    enum Effect: Equatable, Sendable {
+        case started
+        case changed(offset: CGFloat)
+        case scheduleEnd(delay: TimeInterval)
+        case ended(offset: CGFloat)
+        case cancelled
+    }
+
+    var dismissesTowardLeft: Bool = false
+    private(set) var offset: CGFloat = 0
+    private(set) var isActive: Bool = false
+    private(set) var startedOnButton: Bool = false
+
+    var dismissDirection: CGFloat { dismissesTowardLeft ? -1 : 1 }
+
+    mutating func handle(
+        _ sample: ThumbnailScrollDismissSample,
+        isOverButton: Bool?,
+        hasPendingEnd: Bool
+    ) -> [Effect] {
+        guard sample.isTrackpadLike else { return [] }
+
+        var effects: [Effect] = []
+
+        if sample.didBegin {
+            if isActive {
+                offset = 0
+                isActive = false
+                effects.append(.cancelled)
+            } else {
+                offset = 0
+            }
+            startedOnButton = isOverButton ?? false
+        } else if !isActive && offset == 0 && !hasPendingEnd {
+            startedOnButton = isOverButton ?? startedOnButton
+        }
+
+        guard !startedOnButton else {
+            if sample.didEnd {
+                startedOnButton = false
+            }
+            return effects
+        }
+
+        guard isActive || abs(sample.rawDX) > max(0.5, abs(sample.rawDY) * 0.35) else {
+            return effects
+        }
+
+        let directionalDelta = sample.rawDX * dismissDirection
+        let fallbackDelay: TimeInterval = sample.hasGesturePhase ? 0.8 : 0.45
+        var pendingEndDelay: TimeInterval?
+
+        if directionalDelta > 0 {
+            if !isActive {
+                isActive = true
+                effects.append(.started)
+            }
+            offset += directionalDelta
+            effects.append(.changed(offset: offset))
+            pendingEndDelay = fallbackDelay
+        } else if directionalDelta < 0, isActive {
+            let nextOffset = max(0, offset + directionalDelta)
+            offset = nextOffset
+            effects.append(.changed(offset: nextOffset))
+            if nextOffset == 0 {
+                isActive = false
+                startedOnButton = false
+                effects.append(.cancelled)
+            } else {
+                pendingEndDelay = fallbackDelay
+            }
+        } else if offset > 0 {
+            pendingEndDelay = fallbackDelay
+        }
+
+        if sample.didEnd {
+            startedOnButton = false
+            if isActive {
+                pendingEndDelay = 0.04
+            }
+        }
+
+        if let delay = pendingEndDelay {
+            effects.append(.scheduleEnd(delay: delay))
+        }
+
+        return effects
+    }
+
+    mutating func finish() -> Effect? {
+        let wasActive = isActive
+        let finalOffset = offset
+        offset = 0
+        isActive = false
+        startedOnButton = false
+
+        guard wasActive || finalOffset > 0 else { return nil }
+        if finalOffset > 0 {
+            return .ended(offset: finalOffset)
+        }
+        return .cancelled
+    }
+
+    @discardableResult
+    mutating func cancel() -> Bool {
+        let wasActive = isActive || offset > 0
+        offset = 0
+        isActive = false
+        startedOnButton = false
+        return wasActive
+    }
+}
+
+/// Pure state machine for mouse-dragging a floating preview toward the screen
+/// edge to dismiss (vs. dragging inward to export as a file, or clicking).
+struct ThumbnailMouseDismissState: Equatable, Sendable {
+    enum Mode: Equatable, Sendable {
+        case idle
+        case button
+        case pending
+        case dismissing
+        case exporting
+    }
+
+    enum DragEffect: Equatable, Sendable {
+        case none
+        case startedDismiss(offset: CGFloat)
+        case updatedDismiss(offset: CGFloat)
+        case startFileExport
+    }
+
+    enum MouseUpEffect: Equatable, Sendable {
+        case endDismiss(offset: CGFloat)
+        case handleClick
+        case ignore
+    }
+
+    var dismissesTowardLeft: Bool = false
+    private(set) var startPoint: NSPoint?
+    private(set) var mode: Mode = .idle
+    private(set) var offset: CGFloat = 0
+
+    var dismissDirection: CGFloat { dismissesTowardLeft ? -1 : 1 }
+
+    mutating func mouseDown(at screenPoint: NSPoint, isOverButton: Bool) {
+        startPoint = screenPoint
+        offset = 0
+        mode = isOverButton ? .button : .pending
+    }
+
+    mutating func mouseDragged(to current: NSPoint) -> DragEffect {
+        guard let start = startPoint else { return .none }
+
+        switch mode {
+        case .button, .exporting:
+            return .none
+        case .dismissing:
+            offset = max(0, (current.x - start.x) * dismissDirection)
+            return .updatedDismiss(offset: offset)
+        case .idle, .pending:
+            break
+        }
+
+        let dx = current.x - start.x
+        let dy = current.y - start.y
+        let distance = hypot(dx, dy)
+        guard distance > 4 else { return .none }
+
+        let directionalOffset = dx * dismissDirection
+        let isEdgewardDismiss = directionalOffset > 6 && abs(dx) >= max(6, abs(dy) * 0.35)
+        if isEdgewardDismiss {
+            mode = .dismissing
+            offset = directionalOffset
+            return .startedDismiss(offset: offset)
+        } else if distance > 8 {
+            mode = .exporting
+            startPoint = nil
+            return .startFileExport
+        }
+        return .none
+    }
+
+    mutating func mouseUp() -> MouseUpEffect {
+        defer { reset() }
+        if mode == .dismissing {
+            return .endDismiss(offset: offset)
+        }
+        guard startPoint != nil else { return .ignore }
+        return .handleClick
+    }
+
+    mutating func reset() {
+        startPoint = nil
+        mode = .idle
+        offset = 0
+    }
+}
+
 @MainActor
 class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
 
@@ -323,6 +552,9 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     private var dismissDragStartFrame: NSRect?
     private var isInteractiveDismissActive = false
     private var isScrollDismissHostActive = false
+    /// True while `window` is widened to the scroll-dismiss host frame,
+    /// including during a snap-back animation until the frame is restored.
+    private var isWindowExpandedForScrollHost = false
     private var quickLookURL: URL?
     var onDismiss: (() -> Void)?
     /// Editors opened from this preview, and whether it waits off the stack.
@@ -552,6 +784,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         dismissTask = nil
         isInteractiveDismissActive = false
         isScrollDismissHostActive = false
+        isWindowExpandedForScrollHost = false
         dismissDragStartFrame = nil
         window?.orderOut(nil)
         window?.close()
@@ -692,6 +925,11 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         guard let window = window else { return }
         guard !isInteractiveDismissActive else { return }
         guard targetFrame.origin != origin else { return }
+        if isWindowExpandedForScrollHost {
+            window.setFrame(targetFrame, display: true, animate: false)
+            thumbnailView?.resetDismissContentPosition()
+            isWindowExpandedForScrollHost = false
+        }
         let newFrame = NSRect(x: origin.x, y: origin.y, width: targetFrame.width, height: targetFrame.height)
         targetFrame = newFrame
         NSAnimationContext.runAnimationGroup { ctx in
@@ -745,11 +983,11 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
     }
 
     private func dismissCompletionThreshold(for frame: NSRect) -> CGFloat {
-        min(max(frame.width * 0.05, 8), 16)
+        ThumbnailDismissMetrics.completionThreshold(forWidth: frame.width)
     }
 
     private func dismissProgressDistance(for frame: NSRect) -> CGFloat {
-        dismissCompletionThreshold(for: frame) * 1.4
+        ThumbnailDismissMetrics.progressDistance(forWidth: frame.width)
     }
 
     private func beginDismissDrag(kind: ThumbnailDismissGesture) {
@@ -757,6 +995,14 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         dismissTask?.cancel()
         dismissTask = nil
         isInteractiveDismissActive = true
+
+        if isWindowExpandedForScrollHost && !isScrollDismissHostActive {
+            // A previous scroll cancel snap-back was still finishing; restore
+            // the resting frame so we never capture the widened host frame.
+            window.setFrame(targetFrame, display: true, animate: false)
+            thumbnailView?.resetDismissContentPosition()
+            isWindowExpandedForScrollHost = false
+        }
 
         if dismissDragStartFrame == nil {
             let currentFrame = window.frame
@@ -796,7 +1042,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
 
     private func endDismissDrag(offset: CGFloat) {
         let startFrame = dismissDragStartFrame ?? targetFrame
-        if offset >= dismissCompletionThreshold(for: startFrame) {
+        if ThumbnailDismissMetrics.shouldDismiss(offset: offset, width: startFrame.width) {
             dismissDragStartFrame = nil
             animateOut()
         } else {
@@ -812,6 +1058,17 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         isInteractiveDismissActive = false
         isScrollDismissHostActive = false
 
+        if wasScrollDismissHostActive, abs(thumbnailView?.dismissContentOffsetX ?? 0) < 0.5 {
+            window.alphaValue = restingAlpha
+            window.setFrame(targetFrame, display: true, animate: false)
+            thumbnailView?.resetDismissContentPosition()
+            isWindowExpandedForScrollHost = false
+            if thumbnailView?.isHovering != true {
+                scheduleAutoDismiss()
+            }
+            return
+        }
+
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.18
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -824,12 +1081,18 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         }, completionHandler: { [weak self] in
             guard let self = self else { return }
             Task { @MainActor [self] in
+                guard !self.isInteractiveDismissActive, !self.isScrollDismissHostActive else { return }
                 if wasScrollDismissHostActive, let window = self.window {
                     window.setFrame(self.targetFrame, display: true, animate: false)
                     self.thumbnailView?.resetDismissContentPosition()
+                    self.isWindowExpandedForScrollHost = false
                 }
             }
         })
+
+        if thumbnailView?.isHovering != true {
+            scheduleAutoDismiss()
+        }
     }
 
     private func prepareScrollDismissHost() {
@@ -846,6 +1109,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
         )
 
         isScrollDismissHostActive = true
+        isWindowExpandedForScrollHost = true
         window.setFrame(hostFrame, display: true, animate: false)
         thumbnailView?.dismissContentBaseX = startFrame.minX - hostFrame.minX
         thumbnailView?.dismissContentOffsetX = 0
@@ -913,7 +1177,12 @@ private class ThumbnailView: NSView {
     var onDismissDragEnded: ((CGFloat) -> Void)?
     var onDismissDragCancelled: (() -> Void)?
     var onContextMenu: ((NSEvent, NSView) -> Void)?
-    var dismissesTowardLeft: Bool = false
+    var dismissesTowardLeft: Bool = false {
+        didSet {
+            mouseDismiss.dismissesTowardLeft = dismissesTowardLeft
+            scrollDismiss.dismissesTowardLeft = dismissesTowardLeft
+        }
+    }
     @objc dynamic var dismissContentBaseX: CGFloat = 0 {
         didSet { needsDisplay = true }
     }
@@ -928,12 +1197,8 @@ private class ThumbnailView: NSView {
     private var image: NSImage
     private let thumbSize: NSSize
     private let fitsImageInPreview = UserDefaults.standard.bool(forKey: "thumbnailLetterbox")
-    private var dragStartScreenPoint: NSPoint?
-    private var dragMode: DragMode = .idle
-    private var dismissDragOffset: CGFloat = 0
-    private var scrollDismissOffset: CGFloat = 0
-    private var isScrollDismissing: Bool = false
-    private var scrollGestureStartedOnButton: Bool = false
+    private var mouseDismiss = ThumbnailMouseDismissState()
+    private var scrollDismiss = ThumbnailScrollDismissState()
     private var scrollDismissEndTask: DispatchWorkItem?
     private var scrollDismissGlobalMonitor: Any?
     private var scrollDismissLocalMonitor: Any?
@@ -951,23 +1216,6 @@ private class ThumbnailView: NSView {
     private var saveBtnRect:   NSRect = .zero
 
     private var hoveredRect: NSRect = .zero
-
-    private enum DragMode {
-        case idle
-        case button
-        case pending
-        case dismissing
-        case exporting
-    }
-
-    private struct ScrollDismissSample {
-        let rawDX: CGFloat
-        let rawDY: CGFloat
-        let didBegin: Bool
-        let didEnd: Bool
-        let hasGesturePhase: Bool
-        let isTrackpadLike: Bool
-    }
 
     deinit {
         removeScrollDismissMonitors()
@@ -1200,60 +1448,45 @@ private class ThumbnailView: NSView {
     // MARK: - Mouse events
 
     override func mouseDown(with event: NSEvent) {
-        dragStartScreenPoint = screenPoint(for: event)
-        dismissDragOffset = 0
+        if scrollDismiss.cancel() {
+            scrollDismissEndTask?.cancel()
+            scrollDismissEndTask = nil
+            removeScrollDismissMonitors()
+            onDismissDragCancelled?()
+        }
         let point = convert(event.locationInWindow, from: nil)
-        dragMode = actionButtonRect(containing: point) == nil ? .pending : .button
+        mouseDismiss.mouseDown(
+            at: screenPoint(for: event),
+            isOverButton: actionButtonRect(containing: point) != nil
+        )
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start = dragStartScreenPoint else { return }
-        let current = screenPoint(for: event)
-
-        switch dragMode {
-        case .button, .exporting:
+        switch mouseDismiss.mouseDragged(to: screenPoint(for: event)) {
+        case .none:
             return
-        case .dismissing:
-            dismissDragOffset = max(0, (current.x - start.x) * dismissDirection)
-            onDismissDragChanged?(dismissDragOffset)
-            return
-        case .idle, .pending:
-            break
-        }
-
-        let dx = current.x - start.x
-        let dy = current.y - start.y
-        let distance = hypot(dx, dy)
-        guard distance > 4 else { return }
-
-        let directionalOffset = dx * dismissDirection
-        let isEdgewardDismiss = directionalOffset > 6 && abs(dx) >= max(6, abs(dy) * 0.35)
-        if isEdgewardDismiss {
-            dragMode = .dismissing
-            dismissDragOffset = directionalOffset
+        case .startedDismiss(let offset):
             onDismissDragStarted?(.mouseDrag)
-            onDismissDragChanged?(dismissDragOffset)
-        } else if distance > 8 {
-            dragMode = .exporting
-            dragStartScreenPoint = nil
+            onDismissDragChanged?(offset)
+        case .updatedDismiss(let offset):
+            onDismissDragChanged?(offset)
+        case .startFileExport:
             onDragStarted?(event)
         }
     }
 
     override func mouseUp(with event: NSEvent) {
-        if dragMode == .dismissing {
-            onDismissDragEnded?(dismissDragOffset)
-            resetMouseDragState()
+        switch mouseDismiss.mouseUp() {
+        case .endDismiss(let offset):
+            onDismissDragEnded?(offset)
             return
+        case .ignore:
+            return
+        case .handleClick:
+            break
         }
 
-        guard dragStartScreenPoint != nil else {
-            resetMouseDragState()
-            return
-        }
-        dragStartScreenPoint = nil
         let p = convert(event.locationInWindow, from: nil)
-        defer { resetMouseDragState() }
 
         if closeBtnRect.contains(p)  { onClose?();  return }
         if pinBtnRect.contains(p)    { onPin?();    return }
@@ -1272,44 +1505,41 @@ private class ThumbnailView: NSView {
         handleScrollDismiss(sample: Self.scrollDismissSample(from: event), isOverButton: false)
     }
 
-    private func handleScrollDismiss(sample: ScrollDismissSample, isOverButton: Bool?) {
-        guard sample.isTrackpadLike else { return }
-
+    private func handleScrollDismiss(sample: ThumbnailScrollDismissSample, isOverButton: Bool?) {
+        let hadPendingEnd = scrollDismissEndTask != nil
         if sample.didBegin {
-            scrollDismissOffset = 0
-            isScrollDismissing = false
-            scrollGestureStartedOnButton = isOverButton ?? false
             scrollDismissEndTask?.cancel()
             scrollDismissEndTask = nil
-        } else if !isScrollDismissing && scrollDismissOffset == 0 && scrollDismissEndTask == nil {
-            scrollGestureStartedOnButton = isOverButton ?? scrollGestureStartedOnButton
         }
+        let effects = scrollDismiss.handle(
+            sample,
+            isOverButton: isOverButton,
+            hasPendingEnd: hadPendingEnd
+        )
+        applyScrollDismissEffects(effects)
+    }
 
-        guard !scrollGestureStartedOnButton else {
-            if sample.didEnd {
-                scrollGestureStartedOnButton = false
-            }
-            return
-        }
-        guard isScrollDismissing || abs(sample.rawDX) > max(0.5, abs(sample.rawDY) * 0.35) else { return }
-
-        let directionalDelta = sample.rawDX * dismissDirection
-        if directionalDelta > 0 {
-            if !isScrollDismissing {
-                isScrollDismissing = true
+    private func applyScrollDismissEffects(_ effects: [ThumbnailScrollDismissState.Effect]) {
+        for effect in effects {
+            switch effect {
+            case .started:
                 installScrollDismissMonitors()
                 onDismissDragStarted?(.scroll)
+            case .changed(let offset):
+                onDismissDragChanged?(offset)
+            case .scheduleEnd(let delay):
+                scheduleScrollDismissEnd(after: delay)
+            case .ended(let offset):
+                scrollDismissEndTask?.cancel()
+                scrollDismissEndTask = nil
+                removeScrollDismissMonitors()
+                onDismissDragEnded?(offset)
+            case .cancelled:
+                scrollDismissEndTask?.cancel()
+                scrollDismissEndTask = nil
+                removeScrollDismissMonitors()
+                onDismissDragCancelled?()
             }
-            scrollDismissOffset += directionalDelta
-            onDismissDragChanged?(scrollDismissOffset)
-            scheduleScrollDismissEnd(after: scrollDismissFallbackDelay(for: sample))
-        } else if scrollDismissOffset > 0 {
-            scheduleScrollDismissEnd(after: scrollDismissFallbackDelay(for: sample))
-        }
-
-        if sample.didEnd {
-            scrollGestureStartedOnButton = false
-            scheduleScrollDismissEnd(after: 0.04)
         }
     }
 
@@ -1318,24 +1548,15 @@ private class ThumbnailView: NSView {
         guard directionalDelta > 0 else { return }
         scrollDismissEndTask?.cancel()
         scrollDismissEndTask = nil
-        scrollDismissOffset = 0
-        isScrollDismissing = true
-        scrollGestureStartedOnButton = false
+        scrollDismiss.cancel()
         removeScrollDismissMonitors()
         onDismissDragStarted?(.scroll)
         onDismissDragChanged?(120)
         onDismissDragEnded?(120)
-        isScrollDismissing = false
     }
 
     private var dismissDirection: CGFloat {
         dismissesTowardLeft ? -1 : 1
-    }
-
-    private func resetMouseDragState() {
-        dragStartScreenPoint = nil
-        dragMode = .idle
-        dismissDragOffset = 0
     }
 
     private func screenPoint(for event: NSEvent) -> NSPoint {
@@ -1350,13 +1571,13 @@ private class ThumbnailView: NSView {
         return rects.first { !$0.isEmpty && $0.contains(point) }
     }
 
-    private static func scrollDismissSample(from event: NSEvent) -> ScrollDismissSample {
+    private static func scrollDismissSample(from event: NSEvent) -> ThumbnailScrollDismissSample {
         let didEnd = event.phase.contains(.ended)
             || event.phase.contains(.cancelled)
             || event.momentumPhase.contains(.ended)
             || event.momentumPhase.contains(.cancelled)
         let hasGesturePhase = event.phase != [] || event.momentumPhase != []
-        return ScrollDismissSample(
+        return ThumbnailScrollDismissSample(
             rawDX: event.scrollingDeltaX,
             rawDY: event.scrollingDeltaY,
             didBegin: event.phase.contains(.began),
@@ -1372,13 +1593,13 @@ private class ThumbnailView: NSView {
         scrollDismissGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             let sample = Self.scrollDismissSample(from: event)
             DispatchQueue.main.async { [weak self] in
-                guard let self = self, self.isScrollDismissing else { return }
+                guard let self = self, self.scrollDismiss.isActive else { return }
                 self.handleScrollDismiss(sample: sample, isOverButton: nil)
             }
         }
 
         scrollDismissLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self = self, self.isScrollDismissing else { return event }
+            guard let self = self, self.scrollDismiss.isActive else { return event }
             if let eventWindow = event.window, eventWindow === self.window { return event }
             self.handleScrollDismiss(sample: Self.scrollDismissSample(from: event), isOverButton: nil)
             return event
@@ -1405,24 +1626,13 @@ private class ThumbnailView: NSView {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: task)
     }
 
-    private func scrollDismissFallbackDelay(for sample: ScrollDismissSample) -> TimeInterval {
-        sample.hasGesturePhase ? 0.8 : 0.45
-    }
-
     private func finishScrollDismiss() {
         scrollDismissEndTask?.cancel()
         scrollDismissEndTask = nil
         removeScrollDismissMonitors()
-        guard scrollDismissOffset > 0 else {
-            isScrollDismissing = false
-            scrollGestureStartedOnButton = false
-            return
+        if let effect = scrollDismiss.finish() {
+            applyScrollDismissEffects([effect])
         }
-        let offset = scrollDismissOffset
-        scrollDismissOffset = 0
-        isScrollDismissing = false
-        scrollGestureStartedOnButton = false
-        onDismissDragEnded?(offset)
     }
 
     override func rightMouseDown(with event: NSEvent) {
