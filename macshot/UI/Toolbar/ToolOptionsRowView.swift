@@ -27,6 +27,27 @@ class ToolOptionsRowView: NSView {
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) {}
 
+    private var rowTracking: NSTrackingArea?
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let ta = rowTracking { removeTrackingArea(ta) }
+        let ta = NSTrackingArea(rect: bounds,
+                                options: [.mouseEnteredAndExited, .mouseMoved, .cursorUpdate, .activeAlways],
+                                owner: self, userInfo: nil)
+        addTrackingArea(ta)
+        rowTracking = ta
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        overlayView?.clearDrawingCursorPreview()
+        NSCursor.arrow.set()
+    }
+    override func mouseMoved(with event: NSEvent) {
+        overlayView?.clearDrawingCursorPreview()
+        NSCursor.arrow.set()
+    }
+    override func cursorUpdate(with event: NSEvent) { NSCursor.arrow.set() }
+
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .arrow)
     }
