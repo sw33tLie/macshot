@@ -203,6 +203,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     private let hasUsedMacshotBefore = PermissionOnboardingController.isReturningUser()
     private var pinControllers: [PinWindowController] = []
     private var thumbnailControllers: [FloatingThumbnailController] = []
+    private var thumbnailCollapseState = FloatingThumbnailCollapseState()
+    private var thumbnailDrawerController: FloatingThumbnailDrawerController?
     private var ocrController: OCRResultController?
     private var historyMenu: NSMenu?
     private var historyOverlayController: HistoryOverlayController?
@@ -651,6 +653,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             controller.tearDown()
         }
         overlayControllerPool.removeAll()
+        dismissThumbnailDrawer(animated: false)
         HotkeyManager.shared.unregister()
         DistributedNotificationCenter.default().removeObserver(self)
         if macshotSignalLogFd >= 0 {
@@ -1440,6 +1443,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // Hide floating thumbnails so they don't appear in the captured image.
         measureCaptureTiming("hide thumbnails before capture") {
             for tc in thumbnailControllers { tc.hideWindow() }
+            thumbnailDrawerController?.hideWindow()
         }
 
         let delay = UserDefaults.standard.integer(forKey: "captureDelaySeconds")
@@ -1859,9 +1863,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         }
         captureTimingTrace?.mark("overlay controllers dismissed")
         isCapturing = false
-        // Restore hidden thumbnails
+        // Restore hidden thumbnails (or the collapsed drawer if tucked away)
         measureCaptureTiming("restore thumbnails") {
             for tc in thumbnailControllers { tc.showWindow() }
+            if thumbnailCollapseState.isCollapsed {
+                thumbnailDrawerController?.showWindow()
+            }
         }
         if refocusPreviousApp {
             // Restore AFTER another app takes focus so the stashed windows
@@ -2048,9 +2055,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             newEntryID: historyEntryID, stacking: stacking)
         let existing = plan.updateIndex.map { thumbnailControllers[$0] }
         let replaced = plan.dismissIndices.map { thumbnailControllers[$0] }
+        let collapseAction = thumbnailCollapseState.handleNewCapture(
+            stacking: stacking,
+            updatingExisting: existing != nil
+        )
         if !replaced.isEmpty {
             thumbnailControllers.removeAll { controller in replaced.contains { $0 === controller } }
             replaced.forEach { $0.dismiss() }
+        }
+        switch collapseAction {
+        case .normal:
+            break
+        case .restoreAndContinue:
+            dismissThumbnailDrawer(animated: true)
+            animateCollapsedThumbnailsBack()
+        case .replaceAndDismissDrawer(let restoreExisting):
+            dismissThumbnailDrawer(animated: true)
+            if restoreExisting {
+                animateCollapsedThumbnailsBack()
+            }
         }
         if let existing {
             existing.updateImage(image, annotationData: annotationData)
@@ -2072,11 +2095,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         controller.historyEntryID = historyEntryID
         controller.annotationData = annotationData
         controller.onDismiss = { [weak self] in
-            self?.thumbnailControllers.removeAll { $0 === controller }
-            self?.reflowThumbnails()
+            guard let self else { return }
+            self.thumbnailControllers.removeAll { $0 === controller }
+            if self.thumbnailCollapseState.isCollapsed {
+                self.syncCollapsedThumbnailCount()
+            } else {
+                self.reflowThumbnails()
+            }
         }
         controller.onSuspended = { [weak self] in
-            self?.reflowThumbnails()
+            guard let self else { return }
+            if self.thumbnailCollapseState.isCollapsed {
+                self.syncCollapsedThumbnailCount()
+            } else {
+                self.reflowThumbnails()
+            }
+        }
+        controller.onCollapse = { [weak self] in
+            self?.collapseThumbnails()
         }
         controller.onCopy = { [weak controller] in
             guard let image = controller?.image else { return }
@@ -2171,12 +2207,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             }
         }
         controller.onCloseAll = { [weak self] in
-            guard let self = self else { return }
-            // A preview hidden while its editor is open isn't on screen; it
-            // stays so it can come back when that editor closes.
-            let visible = self.thumbnailControllers.filter { !$0.isSuspended }
-            self.thumbnailControllers.removeAll { controller in visible.contains { $0 === controller } }
-            for c in visible { c.dismiss() }
+            self?.closeAllActiveThumbnails()
         }
         controller.onSaveAll = { [weak self] in
             self?.saveAllThumbnailsToFolder()
@@ -2218,23 +2249,88 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                     DispatchQueue.main.async {
                         guard let self else { return }
                         self.playCopySound()
-                        let saved = self.thumbnailControllers.filter { !$0.isSuspended }
-                        self.thumbnailControllers.removeAll { controller in saved.contains { $0 === controller } }
-                        for c in saved { c.dismiss() }
+                        self.closeAllActiveThumbnails()
                     }
                 }
             }
         }
     }
 
-    private func reflowThumbnails() {
-        // Thumbnails reflow from a timer, which can fire while displays sleep.
+    private func collapseThumbnails() {
+        let active = thumbnailControllers.filter { !$0.isSuspended }
+        guard case .collapse(let count) = thumbnailCollapseState.collapse(activeCount: active.count) else { return }
+        guard let screen = NSScreen.preferred else {
+            _ = thumbnailCollapseState.restore(activeCount: 0)
+            return
+        }
+        let screenFrame = screen.visibleFrame
+        for controller in active {
+            controller.collapseToBottom(screenFrame: screenFrame)
+        }
+        let drawer = thumbnailDrawerController ?? FloatingThumbnailDrawerController()
+        drawer.onRestore = { [weak self] in self?.restoreCollapsedThumbnails() }
+        drawer.onCloseAll = { [weak self] in self?.closeAllActiveThumbnails() }
+        thumbnailDrawerController = drawer
+        drawer.show(count: count, corner: thumbnailCorner())
+    }
+
+    private func restoreCollapsedThumbnails() {
+        let activeCount = thumbnailControllers.filter { !$0.isSuspended }.count
+        let action = thumbnailCollapseState.restore(activeCount: activeCount)
+        dismissThumbnailDrawer(animated: true)
+        guard case .restore = action else { return }
+        animateCollapsedThumbnailsBack()
+    }
+
+    private func animateCollapsedThumbnailsBack() {
         guard let screen = NSScreen.preferred else { return }
-        let padding: CGFloat = 16
-        let gap: CGFloat = 8
         let frame = screen.visibleFrame
         let corner = thumbnailCorner()
+        for (controller, origin) in stackedThumbnailOrigins(in: frame, corner: corner) {
+            if controller.isCollapsed {
+                controller.restoreFromBottom(to: origin, screenFrame: frame)
+            } else {
+                controller.moveTo(origin: origin)
+            }
+        }
+    }
+
+    private func closeAllActiveThumbnails() {
+        if thumbnailCollapseState.closeAll() {
+            dismissThumbnailDrawer(animated: true)
+        }
+        // A preview hidden while its editor is open isn't on screen; it
+        // stays so it can come back when that editor closes.
+        let visible = thumbnailControllers.filter { !$0.isSuspended }
+        thumbnailControllers.removeAll { controller in visible.contains { $0 === controller } }
+        for c in visible { c.dismiss() }
+    }
+
+    private func syncCollapsedThumbnailCount() {
+        let activeCount = thumbnailControllers.filter { !$0.isSuspended }.count
+        switch thumbnailCollapseState.syncActiveCount(activeCount) {
+        case .none:
+            break
+        case .updateDrawer(let count):
+            thumbnailDrawerController?.update(count: count, corner: thumbnailCorner())
+        case .dismissDrawer:
+            dismissThumbnailDrawer(animated: true)
+        }
+    }
+
+    private func dismissThumbnailDrawer(animated: Bool) {
+        thumbnailDrawerController?.dismiss(animated: animated)
+        thumbnailDrawerController = nil
+    }
+
+    private func stackedThumbnailOrigins(
+        in frame: NSRect,
+        corner: FloatingThumbnailCorner
+    ) -> [(FloatingThumbnailController, NSPoint)] {
+        let padding: CGFloat = 16
+        let gap: CGFloat = 8
         var y = corner.isTop ? frame.maxY - padding : frame.minY + padding
+        var result: [(FloatingThumbnailController, NSPoint)] = []
         for c in thumbnailControllers where !c.isSuspended {
             let size = c.windowFrame.size
             let x = thumbnailX(for: size.width, in: frame, corner: corner, padding: padding)
@@ -2247,7 +2343,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                 yOrigin = y
                 y += size.height + gap
             }
-            c.moveTo(origin: NSPoint(x: x, y: yOrigin))
+            result.append((c, NSPoint(x: x, y: yOrigin)))
+        }
+        return result
+    }
+
+    private func reflowThumbnails() {
+        // Thumbnails reflow from a timer, which can fire while displays sleep.
+        guard let screen = NSScreen.preferred else { return }
+        let frame = screen.visibleFrame
+        let corner = thumbnailCorner()
+        for (c, origin) in stackedThumbnailOrigins(in: frame, corner: corner) {
+            c.moveTo(origin: origin)
         }
     }
 
@@ -2275,6 +2382,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         guard controller.returnsToStackOnNextEditorClose, let screen = NSScreen.preferred else {
             controller.editorDidClose(returnTo: nil)
             return
+        }
+        if thumbnailCollapseState.isCollapsed {
+            restoreCollapsedThumbnails()
         }
         thumbnailControllers.removeAll { $0 === controller }
         reflowThumbnails()
