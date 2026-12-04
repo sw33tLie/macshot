@@ -300,7 +300,7 @@ enum FloatingThumbnailCorner: String {
     }
 }
 
-private enum ThumbnailDismissGesture {
+enum ThumbnailDismissGesture {
     case mouseDrag
     case scroll
 }
@@ -890,7 +890,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
 
 // MARK: - Thumbnail View
 
-private class ThumbnailView: NSView {
+class ThumbnailView: NSView {
 
     var onDragStarted: ((NSEvent) -> Void)?
     var onClose:    (() -> Void)?
@@ -929,7 +929,10 @@ private class ThumbnailView: NSView {
     private let thumbSize: NSSize
     private let fitsImageInPreview = UserDefaults.standard.bool(forKey: "thumbnailLetterbox")
     private var dragStartScreenPoint: NSPoint?
+    private var pressedButtonRect: NSRect?
     private var dragMode: DragMode = .idle
+    /// Optional screen-coordinate resolver for headless unit tests without an NSWindow.
+    var screenPointProvider: ((NSEvent) -> NSPoint)?
     private var dismissDragOffset: CGFloat = 0
     private var scrollDismissOffset: CGFloat = 0
     private var isScrollDismissing: Bool = false
@@ -941,14 +944,14 @@ private class ThumbnailView: NSView {
     private var trackingArea: NSTrackingArea?
 
     // Corner button hit rects (in view coords, updated in draw)
-    private var closeBtnRect:  NSRect = .zero
-    private var pinBtnRect:    NSRect = .zero
-    private var editBtnRect:   NSRect = .zero
+    private(set) var closeBtnRect:  NSRect = .zero
+    private(set) var pinBtnRect:    NSRect = .zero
+    private(set) var editBtnRect:   NSRect = .zero
     #if !OFFLINE
-    private var uploadBtnRect: NSRect = .zero
+    private(set) var uploadBtnRect: NSRect = .zero
     #endif
-    private var copyBtnRect:   NSRect = .zero
-    private var saveBtnRect:   NSRect = .zero
+    private(set) var copyBtnRect:   NSRect = .zero
+    private(set) var saveBtnRect:   NSRect = .zero
 
     private var hoveredRect: NSRect = .zero
 
@@ -1203,7 +1206,8 @@ private class ThumbnailView: NSView {
         dragStartScreenPoint = screenPoint(for: event)
         dismissDragOffset = 0
         let point = convert(event.locationInWindow, from: nil)
-        dragMode = actionButtonRect(containing: point) == nil ? .pending : .button
+        pressedButtonRect = actionButtonRect(containing: point)
+        dragMode = pressedButtonRect == nil ? .pending : .button
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -1211,29 +1215,35 @@ private class ThumbnailView: NSView {
         let current = screenPoint(for: event)
 
         switch dragMode {
-        case .button, .exporting:
+        case .exporting:
             return
         case .dismissing:
             dismissDragOffset = max(0, (current.x - start.x) * dismissDirection)
             onDismissDragChanged?(dismissDragOffset)
             return
-        case .idle, .pending:
+        case .idle, .pending, .button:
             break
         }
 
         let dx = current.x - start.x
         let dy = current.y - start.y
         let distance = hypot(dx, dy)
-        guard distance > 4 else { return }
+        // Use a slightly larger drag threshold when pressing on a button so normal
+        // clicks with minor pointer jitter still trigger the button, while an
+        // intentional drag transitions into file drag-out or edge swipe-to-dismiss.
+        let minThreshold: CGFloat = dragMode == .button ? 8 : 4
+        guard distance > minThreshold else { return }
 
         let directionalOffset = dx * dismissDirection
         let isEdgewardDismiss = directionalOffset > 6 && abs(dx) >= max(6, abs(dy) * 0.35)
         if isEdgewardDismiss {
+            pressedButtonRect = nil
             dragMode = .dismissing
             dismissDragOffset = directionalOffset
             onDismissDragStarted?(.mouseDrag)
             onDismissDragChanged?(dismissDragOffset)
         } else if distance > 8 {
+            pressedButtonRect = nil
             dragMode = .exporting
             dragStartScreenPoint = nil
             onDragStarted?(event)
@@ -1253,16 +1263,21 @@ private class ThumbnailView: NSView {
         }
         dragStartScreenPoint = nil
         let p = convert(event.locationInWindow, from: nil)
+        let pressed = pressedButtonRect
         defer { resetMouseDragState() }
 
-        if closeBtnRect.contains(p)  { onClose?();  return }
-        if pinBtnRect.contains(p)    { onPin?();    return }
-        if editBtnRect.contains(p)   { onEdit?();   return }
-        #if !OFFLINE
-        if uploadBtnRect.contains(p) { onUpload?(); return }
-        #endif
-        if copyBtnRect.contains(p)   { onCopy?();   return }
-        if saveBtnRect.contains(p)   { onSave?();   return }
+        if let pressed {
+            guard pressed.contains(p) else { return }
+            if closeBtnRect == pressed  { onClose?();  return }
+            if pinBtnRect == pressed    { onPin?();    return }
+            if editBtnRect == pressed   { onEdit?();   return }
+            #if !OFFLINE
+            if uploadBtnRect == pressed { onUpload?(); return }
+            #endif
+            if copyBtnRect == pressed   { onCopy?();   return }
+            if saveBtnRect == pressed   { onSave?();   return }
+            return
+        }
 
         // Click anywhere else on the thumbnail: the action chosen in Settings
         if isHovering { onBodyClick?() }
@@ -1334,12 +1349,14 @@ private class ThumbnailView: NSView {
 
     private func resetMouseDragState() {
         dragStartScreenPoint = nil
+        pressedButtonRect = nil
         dragMode = .idle
         dismissDragOffset = 0
     }
 
     private func screenPoint(for event: NSEvent) -> NSPoint {
-        window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
+        if let provider = screenPointProvider { return provider(event) }
+        return window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
     }
 
     private func actionButtonRect(containing point: NSPoint) -> NSRect? {
