@@ -3983,6 +3983,18 @@ class OverlayView: NSView {
             return true
         }
 
+        // Arrow keys nudge the cursor one image pixel for precision aiming.
+        // PixPin's WASD is not an option here — macshot's tool shortcuts occupy
+        // a/s — and the overlay's own uses of arrows win: a selected annotation
+        // keeps its nudge, and mid-drag the cursor must stay glued to the drag.
+        if (123...126).contains(event.keyCode) {
+            if !magnifierDragInProgress, selectedAnnotations.isEmpty {
+                warpCursorForMagnifier(keyCode: event.keyCode)
+                return true
+            }
+            return false
+        }
+
         let mods = KeyboardShortcutMatcher.modifiers(in: event)
         guard !mods.contains(.command), !mods.contains(.control) else { return false }
         guard KeyboardShortcutMatcher.semanticCharacter(for: event) == "c" else { return false }
@@ -4047,6 +4059,28 @@ class OverlayView: NSView {
         if state == .idle {
             overlayDelegate?.overlayViewDidCancel()
         }
+    }
+
+    /// Move the cursor one image pixel in the arrow direction. Warping generates
+    /// no mouse events, so the panel is refreshed explicitly. Everything happens
+    /// in Quartz global display space (top-left origin) — read and written in the
+    /// same space, so no conversion is needed — and no permissions are required.
+    private func warpCursorForMagnifier(keyCode: UInt16) {
+        guard let current = CGEvent(source: nil)?.location else { return }
+        // One screenshot pixel is 1/scale points — the half-point steps are what
+        // make single-pixel peering possible on Retina at all.
+        let scale = window?.screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let step = 1.0 / max(scale, 1)
+        let dx: CGFloat, dy: CGFloat
+        switch keyCode {
+        case 123: dx = -step; dy = 0
+        case 124: dx = step; dy = 0
+        case 125: dx = 0; dy = step  // Quartz y grows downward: 125 is the down arrow
+        case 126: dx = 0; dy = -step
+        default: return
+        }
+        CGWarpMouseCursorPosition(CGPoint(x: current.x + dx, y: current.y + dy))
+        updateMagnifierPanel()
     }
 
     /// Cursor position in screen-local points, top-left origin — what designers
