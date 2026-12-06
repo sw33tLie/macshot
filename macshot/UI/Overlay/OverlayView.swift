@@ -704,7 +704,7 @@ class OverlayView: NSView {
     private var colorSamplerPoint: NSPoint = .zero  // canvas space, for color picker tool
     private var colorSamplerBitmap: NSBitmapImageRep?  // cached bitmap for fast pixel sampling
     // PixPin-style color picker magnifier (Option toggles / always, per settings)
-    private var magnifierPoint: NSPoint = .zero  // view space, last mouse position
+    private var magnifierPanelView: MagnifierPanelView?  // sibling above self, click-through
     private var magnifierKeyMonitor: Any?
     private var magnifierFlagsMonitor: Any?
     private var magnifierShiftWasDown = false
@@ -1280,7 +1280,7 @@ class OverlayView: NSView {
 
         // The color magnifier follows the mouse in every state, including the
         // modes that early-return below (anchored selection, keyboard move).
-        trackMagnifier(at: point)
+        updateMagnifierPanel()
 
         // Anchored selection (right-click in idle → track cursor without
         // holding a button). Shares all modifier behaviour with drag-based
@@ -1432,11 +1432,8 @@ class OverlayView: NSView {
 
     override func mouseExited(with event: NSEvent) {
         // The magnifier must not stay frozen on screen when the mouse leaves
-        // for another display — visibility is derived, so just invalidate.
-        if magnifierPoint != .zero {
-            invalidateMagnifierPanel(at: magnifierPoint)
-            magnifierPoint = .zero
-        }
+        // for another display — visibility is derived, so just refresh.
+        updateMagnifierPanel()
     }
 
     // Custom cursors
@@ -2519,11 +2516,11 @@ class OverlayView: NSView {
         // Instant tooltip for hovered toolbar button
         drawHoveredTooltip()
 
-        // Color picker magnifier — topmost content of the canvas itself
-        // (toolbar strips are real subviews and layer above regardless).
-        if magnifierIsVisible {
-            drawMagnifierPanel()
-        }
+        // The magnifier renders in its own click-through view above everything
+        // (toolbar strips are subviews of the overlay and would cover anything
+        // drawn here). Refreshing from draw() keeps its pixels honest when the
+        // image changes under a stationary cursor — undo/redo, effect toggles.
+        updateMagnifierPanel()
 
     }
     private static let helperFont = NSFont.systemFont(ofSize: 13, weight: .medium)
@@ -3915,32 +3912,31 @@ class OverlayView: NSView {
         return convert(window.mouseLocationOutsideOfEventStream, from: nil)
     }
 
-    /// Track the magnifier panel position from mouse move/drag events.
-    private func trackMagnifier(at point: NSPoint) {
-        if magnifierIsVisible {
-            invalidateMagnifierPanel(at: magnifierPoint)
-            magnifierPoint = point
-            invalidateMagnifierPanel(at: point)
-        } else if magnifierPoint != .zero {
-            invalidateMagnifierPanel(at: magnifierPoint)
-            magnifierPoint = .zero
+    /// Re-derive the magnifier content and hand it to the click-through panel
+    /// view. Called from mouse events, flags changes and draw(). Because the
+    /// panel is a sibling above the overlay rather than ink inside it, moving
+    /// the magnifier costs no overlay redraw at all.
+    private func updateMagnifierPanel() {
+        guard let panel = magnifierPanelView else { return }
+        guard magnifierIsVisible,
+              let live = liveMouseViewPoint(),
+              let image = compositedImage() ?? screenshotImage,
+              let location = cgPixelLocation(in: image, at: viewToCanvas(live)),
+              let sample = samplePixel(in: location.cgImage, x: location.x, y: location.y)
+        else {
+            panel.content = nil
+            return
         }
-    }
-
-    private func invalidateMagnifierPanel(at viewPoint: NSPoint) {
-        guard viewPoint != .zero else { return }
-        setNeedsDisplay(
-            MagnifierRenderer.panelRect(cursor: viewPoint, viewBounds: bounds).insetBy(dx: -3, dy: -3))
-    }
-
-    /// Invalidate wherever the panel might be — at the tracked point and at the
-    /// live mouse position. Used when visibility flips without the mouse moving
-    /// (Option press/release, Shift format cycling, mouse exit).
-    private func invalidateMagnifierRegion() {
-        invalidateMagnifierPanel(at: magnifierPoint)
-        if let live = liveMouseViewPoint() {
-            invalidateMagnifierPanel(at: live)
-        }
+        panel.content = MagnifierPanelView.Content(
+            cgImage: location.cgImage,
+            centerPixelX: location.x,
+            centerPixelY: location.y,
+            cursorView: live,
+            colorText: MagnifierColorFormat.current.format(r: sample.r, g: sample.g, b: sample.b),
+            coordText: magnifierCoordinateText(at: live),
+            copyHint: L("C copy"),
+            formatHint: L("⇧ format"),
+            closeHint: MagnifierMode.current == .optionToggle ? L("⌥ close") : nil)
     }
 
     /// Key events for the magnifier arrive through local monitors rather than
@@ -3951,6 +3947,16 @@ class OverlayView: NSView {
         // Fresh capture session: overlays are created per capture, so this is
         // the point where a leftover toggle must not leak into the new session.
         Self.magnifierToggledOn = false
+        // The panel lives as a sibling above the overlay: the toolbar strips are
+        // subviews of the overlay itself, so anything the overlay draws would
+        // composite underneath them no matter what.
+        if magnifierPanelView == nil, let parent = superview {
+            let panel = MagnifierPanelView(frame: frame)
+            panel.autoresizingMask = [.width, .height]
+            panel.isHidden = true
+            parent.addSubview(panel, positioned: .above, relativeTo: self)
+            magnifierPanelView = panel
+        }
         magnifierKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.handleMagnifierKeyDown(event) else { return event }
             return nil
@@ -3973,7 +3979,7 @@ class OverlayView: NSView {
         // what Esc conventionally backs out of. A second Esc still cancels.
         if event.keyCode == 53, MagnifierMode.current == .optionToggle, Self.magnifierToggledOn {
             Self.magnifierToggledOn = false
-            invalidateMagnifierRegion()
+            updateMagnifierPanel()
             return true
         }
 
@@ -3997,11 +4003,8 @@ class OverlayView: NSView {
         }
         magnifierOptionWasDown = optionDown
 
-        // Toggling doesn't move the mouse, so the panel area needs an explicit redraw.
-        invalidateMagnifierRegion()
-        if magnifierIsVisible, let live = liveMouseViewPoint() {
-            magnifierPoint = live
-        }
+        // Toggling doesn't move the mouse, so the panel needs an explicit refresh.
+        updateMagnifierPanel()
 
         // Shift press cycles the color format, except mid-drag where Shift means
         // constrain — dropping the cycle there costs nothing since the format is
@@ -4009,7 +4012,7 @@ class OverlayView: NSView {
         let shiftDown = event.modifierFlags.contains(.shift)
         if shiftDown, !magnifierShiftWasDown, magnifierIsVisible, !magnifierDragInProgress {
             MagnifierColorFormat.current = MagnifierColorFormat.current.next
-            invalidateMagnifierRegion()
+            updateMagnifierPanel()
         }
         magnifierShiftWasDown = shiftDown
     }
@@ -4052,26 +4055,6 @@ class OverlayView: NSView {
         let x = Int(viewPoint.x)
         let y = Int(bounds.height - viewPoint.y)
         return "\(x), \(y)"
-    }
-
-    private func drawMagnifierPanel() {
-        guard magnifierPoint != .zero,
-              let image = compositedImage() ?? screenshotImage,
-              let location = cgPixelLocation(in: image, at: viewToCanvas(magnifierPoint)),
-              let sample = samplePixel(in: location.cgImage, x: location.x, y: location.y),
-              let context = NSGraphicsContext.current else { return }
-        let colorText = MagnifierColorFormat.current.format(r: sample.r, g: sample.g, b: sample.b)
-        MagnifierRenderer.draw(
-            in: context,
-            cgImage: location.cgImage,
-            centerPixelX: location.x,
-            centerPixelY: location.y,
-            cursorView: magnifierPoint,
-            viewBounds: bounds,
-            colorText: colorText,
-            coordText: magnifierCoordinateText(at: magnifierPoint),
-            copyHint: L("C copy"),
-            formatHint: L("⇧ format"))
     }
 
     // MARK: - Editor Image Transforms
@@ -6622,7 +6605,7 @@ class OverlayView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         // Mid-drag is exactly when pixel precision matters, so the magnifier
         // tracks drags too (selection edges, annotation endpoints).
-        trackMagnifier(at: point)
+        updateMagnifierPanel()
         if let pending = pendingDoubleClickCopy {
             guard hypot(point.x - pending.point.x, point.y - pending.point.y) > 3 else { return }
             convertPendingDoubleClickToDrag(pending)
@@ -11213,10 +11196,10 @@ class OverlayView: NSView {
         loupeCursorPoint = .zero
         colorSamplerPoint = .zero
         colorSamplerBitmap = nil
-        magnifierPoint = .zero
         magnifierShiftWasDown = false
         magnifierOptionWasDown = false
         magnifierCachedCGImage = nil
+        magnifierPanelView?.content = nil
         Self.magnifierToggledOn = false
         overlayErrorTimer?.invalidate()
         overlayErrorTimer = nil

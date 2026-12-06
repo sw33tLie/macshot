@@ -88,7 +88,8 @@ nonisolated enum MagnifierRenderer {
         colorText: String,
         coordText: String,
         copyHint: String,
-        formatHint: String
+        formatHint: String,
+        closeHint: String? = nil
     ) {
         let panel = panelRect(cursor: cursorView, viewBounds: viewBounds)
         let gridRect = NSRect(
@@ -176,7 +177,9 @@ nonisolated enum MagnifierRenderer {
         let hintAttrs: [NSAttributedString.Key: Any] = [
             .font: hintFont, .foregroundColor: NSColor.white.withAlphaComponent(0.45),
         ]
-        let hintText = "\(copyHint)   \(formatHint)"
+        var hints = [copyHint, formatHint]
+        if let closeHint { hints.append(closeHint) }
+        let hintText = hints.joined(separator: "   ")
         let hintSize = (hintText as NSString).size(withAttributes: hintAttrs)
         (hintText as NSString).draw(
             at: NSPoint(x: panel.midX - hintSize.width / 2, y: panel.minY + 7),
