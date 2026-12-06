@@ -4061,25 +4061,30 @@ class OverlayView: NSView {
         }
     }
 
-    /// Move the cursor one image pixel in the arrow direction. Warping generates
-    /// no mouse events, so the panel is refreshed explicitly. Everything happens
-    /// in Quartz global display space (top-left origin) — read and written in the
-    /// same space, so no conversion is needed — and no permissions are required.
+    /// Move the cursor one point in the arrow direction, then refresh the panel
+    /// explicitly — warping generates no mouse events. Everything happens in
+    /// Quartz global display space (top-left origin), read and written in the
+    /// same space, so no conversion is needed, and no permissions are required.
+    ///
+    /// The window server quantizes warped positions to whole points (verified
+    /// empirically: a +0.5 warp lands back on the same integer, so half-point
+    /// steps can never move the cursor right/down — sub-point positioning is
+    /// impossible). The targets below therefore snap to the next integer
+    /// boundary in the direction of travel, which keeps every keypress within
+    /// (0, 1] pt even from a fractional physical-mouse position instead of up
+    /// to 2 pt. One point is two image pixels on 2x Retina — finer aiming is
+    /// still possible with the physical mouse, whose positions are fractional.
     private func warpCursorForMagnifier(keyCode: UInt16) {
         guard let current = CGEvent(source: nil)?.location else { return }
-        // One screenshot pixel is 1/scale points — the half-point steps are what
-        // make single-pixel peering possible on Retina at all.
-        let scale = window?.screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
-        let step = 1.0 / max(scale, 1)
-        let dx: CGFloat, dy: CGFloat
+        var target = current
         switch keyCode {
-        case 123: dx = -step; dy = 0
-        case 124: dx = step; dy = 0
-        case 125: dx = 0; dy = step  // Quartz y grows downward: 125 is the down arrow
-        case 126: dx = 0; dy = -step
+        case 123: target.x = ceil(current.x) - 1      // left
+        case 124: target.x = floor(current.x) + 1     // right
+        case 125: target.y = floor(current.y) + 1     // down — Quartz y grows downward
+        case 126: target.y = ceil(current.y) - 1      // up
         default: return
         }
-        CGWarpMouseCursorPosition(CGPoint(x: current.x + dx, y: current.y + dy))
+        CGWarpMouseCursorPosition(target)
         updateMagnifierPanel()
     }
 
