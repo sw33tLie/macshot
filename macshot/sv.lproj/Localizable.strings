@@ -923,3 +923,13 @@
 "Return to stack when editor closes" = "Tillbaka till stapeln när redigeraren stängs";
 "  Click on preview:" = "  Klick på förhandsvisning:";
 "  When opened in Editor:" = "  När den öppnas i redigeraren:";
+
+/* Color picker magnifier */
+"Always" = "Alltid";
+"Press ⌥ Option" = "Tryck på ⌥ Option";
+"Color picker magnifier:" = "Färgväljarens förstoringsglas:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "När förstoringsglaset syns: tryck C för att kopiera färgen och Skift för att byta format.";
+"C copy" = "C kopiera";
+"⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ F\U00E4rgv\U00E4ljare";
+"⌥ close" = "⌥ stäng";

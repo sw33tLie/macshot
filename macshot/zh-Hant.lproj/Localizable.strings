@@ -927,3 +927,13 @@
 "Return to stack when editor closes" = "關閉編輯器後返回堆疊";
 "  Click on preview:" = "  按一下預覽:";
 "  When opened in Editor:" = "  在編輯器中開啟時:";
+
+/* Color picker magnifier */
+"Always" = "永遠顯示";
+"Press ⌥ Option" = "按一下 ⌥ Option";
+"Color picker magnifier:" = "取色放大鏡：";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "放大鏡顯示時：按 C 複製顏色，按 Shift 切換格式。";
+"C copy" = "C 複製";
+"⇧ format" = "⇧ 切換格式";
+"  ·  ⌥ color picker" = "  ·  ⌥ 顏色選取器";
+"⌥ close" = "⌥ 關閉";

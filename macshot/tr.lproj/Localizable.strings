@@ -929,3 +929,13 @@
 "Return to stack when editor closes" = "Düzenleyici kapanınca yığına geri dön";
 "  Click on preview:" = "  Önizlemeye tıklama:";
 "  When opened in Editor:" = "  Düzenleyicide açıldığında:";
+
+/* Color picker magnifier */
+"Always" = "Her zaman";
+"Press ⌥ Option" = "⌥ Option'a basın";
+"Color picker magnifier:" = "Renk seçici büyüteci:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Büyüteç görünürken: rengi kopyalamak için C'ye, biçimi değiştirmek için Shift'e basın.";
+"C copy" = "C kopyala";
+"⇧ format" = "⇧ biçim";
+"  ·  ⌥ color picker" = "  ·  ⌥ Renk Seçici";
+"⌥ close" = "⌥ kapat";

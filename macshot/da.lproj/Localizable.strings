@@ -923,3 +923,13 @@
 "Return to stack when editor closes" = "Tilbage i stakken når editoren lukkes";
 "  Click on preview:" = "  Klik på forhåndsvisning:";
 "  When opened in Editor:" = "  Når den åbnes i editoren:";
+
+/* Color picker magnifier */
+"Always" = "Altid";
+"Press ⌥ Option" = "Tryk på ⌥ Option";
+"Color picker magnifier:" = "Farvevælger-lup:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Mens luppen er synlig: tryk på C for at kopiere farven og Shift for at skifte format.";
+"C copy" = "C kopiér";
+"⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Farvev\U00E6lger";
+"⌥ close" = "⌥ luk";

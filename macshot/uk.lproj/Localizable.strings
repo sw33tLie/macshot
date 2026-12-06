@@ -927,3 +927,13 @@
 "Return to stack when editor closes" = "Повернути в стос після закриття редактора";
 "  Click on preview:" = "  Клік по превʼю:";
 "  When opened in Editor:" = "  Під час редагування:";
+
+/* Color picker magnifier */
+"Always" = "Завжди";
+"Press ⌥ Option" = "Натисніть ⌥ Option";
+"Color picker magnifier:" = "Лупа піпетки:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Поки лупа видима: натисніть C, щоб скопіювати колір, і Shift, щоб змінити формат.";
+"C copy" = "C копіювати";
+"⇧ format" = "⇧ формат";
+"  ·  ⌥ color picker" = "  ·  ⌥ Вибір кольору";
+"⌥ close" = "⌥ закрити";

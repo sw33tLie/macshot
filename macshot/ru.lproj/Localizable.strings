@@ -927,3 +927,13 @@
 "Return to stack when editor closes" = "Вернуть в стопку после закрытия редактора";
 "  Click on preview:" = "  Клик по превью:";
 "  When opened in Editor:" = "  При открытии в редакторе:";
+
+/* Color picker magnifier */
+"Always" = "Всегда";
+"Press ⌥ Option" = "Нажмите ⌥ Option";
+"Color picker magnifier:" = "Лупа пипетки:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Пока лупа видна: нажмите C, чтобы скопировать цвет, и Shift, чтобы сменить формат.";
+"C copy" = "C копировать";
+"⇧ format" = "⇧ формат";
+"  ·  ⌥ color picker" = "  ·  ⌥ Палитра";
+"⌥ close" = "⌥ закрыть";

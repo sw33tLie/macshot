@@ -923,3 +923,13 @@
 "Return to stack when editor closes" = "Palauta pinoon, kun editori suljetaan";
 "  Click on preview:" = "  Esikatselun napsautus:";
 "  When opened in Editor:" = "  Kun avataan editorissa:";
+
+/* Color picker magnifier */
+"Always" = "Aina";
+"Press ⌥ Option" = "Paina ⌥ Option";
+"Color picker magnifier:" = "Värinvalitsimen suurennuslasi:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Kun suurennuslasi näkyy: paina C kopioidaksesi värin ja Vaihto vaihtaaksesi muotoa.";
+"C copy" = "C kopioi";
+"⇧ format" = "⇧ muoto";
+"  ·  ⌥ color picker" = "  ·  ⌥ Värivalitsin";
+"⌥ close" = "⌥ sulje";

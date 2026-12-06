@@ -927,3 +927,13 @@
 "Return to stack when editor closes" = "Vrátiť do zásobníka po zatvorení editora";
 "  Click on preview:" = "  Kliknutie na náhľad:";
 "  When opened in Editor:" = "  Pri otvorení v editore:";
+
+/* Color picker magnifier */
+"Always" = "Vždy";
+"Press ⌥ Option" = "Stlačte ⌥ Option";
+"Color picker magnifier:" = "Lupa výberu farby:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Keď je lupa viditeľná: stlačte C na skopírovanie farby a Shift na zmenu formátu.";
+"C copy" = "C kopírovať";
+"⇧ format" = "⇧ formát";
+"  ·  ⌥ color picker" = "  ·  ⌥ Výber farby";
+"⌥ close" = "⌥ zavrieť";

@@ -927,3 +927,13 @@
 "Return to stack when editor closes" = "Vissza a verembe a szerkesztő bezárásakor";
 "  Click on preview:" = "  Kattintás az előnézetre:";
 "  When opened in Editor:" = "  Szerkesztőben megnyitva:";
+
+/* Color picker magnifier */
+"Always" = "Mindig";
+"Press ⌥ Option" = "⌥ Option megnyomása";
+"Color picker magnifier:" = "Színválasztó nagyító:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Amikor a nagyító látható: nyomja meg a C-t a szín másolásához, a Shiftet a formátum váltásához.";
+"C copy" = "C másolás";
+"⇧ format" = "⇧ formátum";
+"  ·  ⌥ color picker" = "  ·  ⌥ Színválasztó";
+"⌥ close" = "⌥ bezárás";

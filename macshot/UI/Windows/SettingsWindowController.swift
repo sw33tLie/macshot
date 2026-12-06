@@ -60,6 +60,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var ocrActionPopup: NSPopUpButton!
     private var pinPlacementPopup: NSPopUpButton!
     private var copySoundCheckbox: NSButton!
+    private var magnifierModePopup: NSPopUpButton!
     // rememberSelectionCheckbox removed — selection is always saved for "Capture Last Area"
     private var rememberToolCheckbox: NSButton!
     private var startCapturesInMoveModeCheckbox: NSButton!
@@ -812,6 +813,28 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         ocrActionPopup.action = #selector(ocrActionChanged(_:))
 
         stack.addArrangedSubview(labeledRow(L("OCR & QR Capture:"), controls: [ocrActionPopup]))
+        stack.setCustomSpacing(12, after: stack.arrangedSubviews.last!)
+
+        // Color picker magnifier
+        magnifierModePopup = NSPopUpButton()
+        let magnifierModes: [(MagnifierMode, String)] = [
+            (.off, L("Off")),
+            (.optionToggle, L("Press ⌥ Option")),
+            (.always, L("Always")),
+        ]
+        for (mode, title) in magnifierModes {
+            magnifierModePopup.addItem(withTitle: title)
+            magnifierModePopup.lastItem?.representedObject = mode.rawValue
+        }
+        magnifierModePopup.target = self
+        magnifierModePopup.action = #selector(magnifierModeChanged(_:))
+
+        stack.addArrangedSubview(labeledRow(L("Color picker magnifier:"), controls: [magnifierModePopup]))
+        stack.setCustomSpacing(4, after: stack.arrangedSubviews.last!)
+        let magnifierNote = NSTextField(wrappingLabelWithString: L("While the magnifier is visible: press C to copy the color, Shift to switch format."))
+        magnifierNote.font = NSFont.systemFont(ofSize: 10)
+        magnifierNote.textColor = .secondaryLabelColor
+        stack.addArrangedSubview(indented(magnifierNote))
         stack.setCustomSpacing(12, after: stack.arrangedSubviews.last!)
 
         // Checkboxes
@@ -2761,6 +2784,8 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
             UserDefaults.standard.set(legacyAutoCopy ? 0 : 1, forKey: "ocrAction")
         }
         ocrActionPopup.selectItem(at: UserDefaults.standard.integer(forKey: "ocrAction"))
+        magnifierModePopup.select(
+            magnifierModePopup.itemArray.first { $0.representedObject as? Int == MagnifierMode.current.rawValue })
         pinPlacementPopup.selectItem(at: pinPlacementPopup.indexOfItem(withRepresentedObject: PinPlacement.current.rawValue))
         captureMenuOrder = CaptureMenuItemID.orderedItems()
         rebuildCaptureMenuOrderRows()
@@ -2972,6 +2997,11 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
 
     @objc private func ocrActionChanged(_ sender: NSPopUpButton) {
         UserDefaults.standard.set(sender.indexOfSelectedItem, forKey: "ocrAction")
+    }
+    @objc private func magnifierModeChanged(_ sender: NSPopUpButton) {
+        guard let raw = sender.selectedItem?.representedObject as? Int,
+              let mode = MagnifierMode(rawValue: raw) else { return }
+        MagnifierMode.set(mode)
     }
     @objc private func saveActionChanged(_ sender: NSPopUpButton) {
         guard let raw = sender.selectedItem?.representedObject as? Int,

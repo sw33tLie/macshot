@@ -927,3 +927,13 @@
 "Return to stack when editor closes" = "Kembali ke timbunan apabila editor ditutup";
 "  Click on preview:" = "  Klik pada pratonton:";
 "  When opened in Editor:" = "  Apabila dibuka dalam Editor:";
+
+/* Color picker magnifier */
+"Always" = "Sentiasa";
+"Press ⌥ Option" = "Tekan ⌥ Option";
+"Color picker magnifier:" = "Kanta pembesar pemilih warna:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Semasa kanta pembesar kelihatan: tekan C untuk menyalin warna, Shift untuk menukar format.";
+"C copy" = "C salin";
+"⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Pemilih Warna";
+"⌥ close" = "⌥ tutup";

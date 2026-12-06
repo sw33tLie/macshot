@@ -925,3 +925,13 @@
 "Return to stack when editor closes" = "กลับเข้ากองเมื่อปิดตัวแก้ไข";
 "  Click on preview:" = "  คลิกที่ภาพตัวอย่าง:";
 "  When opened in Editor:" = "  เมื่อเปิดในตัวแก้ไข:";
+
+/* Color picker magnifier */
+"Always" = "ตลอดเวลา";
+"Press ⌥ Option" = "กด ⌥ Option";
+"Color picker magnifier:" = "แว่นขยายดูดสี:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "ขณะที่แว่นขยายแสดงอยู่: กด C เพื่อคัดลอกสี และ Shift เพื่อสลับรูปแบบ";
+"C copy" = "C คัดลอก";
+"⇧ format" = "⇧ รูปแบบ";
+"  ·  ⌥ color picker" = "  ·  ⌥ ตัวเลือกสี";
+"⌥ close" = "⌥ ปิด";

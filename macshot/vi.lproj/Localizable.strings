@@ -925,3 +925,13 @@
 "Return to stack when editor closes" = "Trở lại ngăn xếp khi đóng trình chỉnh sửa";
 "  Click on preview:" = "  Nhấp vào bản xem trước:";
 "  When opened in Editor:" = "  Khi mở trong trình chỉnh sửa:";
+
+/* Color picker magnifier */
+"Always" = "Luôn luôn";
+"Press ⌥ Option" = "Nhấn ⌥ Option";
+"Color picker magnifier:" = "Kính lúp chọn màu:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Khi kính lúp hiển thị: nhấn C để sao chép màu, Shift để đổi định dạng.";
+"C copy" = "C sao chép";
+"⇧ format" = "⇧ định dạng";
+"  ·  ⌥ color picker" = "  ·  ⌥ Bộ chọn màu";
+"⌥ close" = "⌥ đóng";
