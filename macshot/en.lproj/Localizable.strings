@@ -926,3 +926,11 @@
 "The project's image could not be read." = "The project's image could not be read.";
 "This line is %d px long. How long is it in real life?" = "This line is %d px long. How long is it in real life?";
 "e.g. 90 mm or 3 1/2 in" = "e.g. 90 mm or 3 1/2 in";
+
+/* Color picker magnifier */
+"Always" = "Always";
+"Hold ⌥ Option" = "Hold ⌥ Option";
+"Color picker magnifier:" = "Color picker magnifier:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "While the magnifier is visible: press C to copy the color, Shift to switch format.";
+"C copy" = "C copy";
+"⇧ format" = "⇧ format";

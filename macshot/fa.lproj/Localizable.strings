@@ -929,3 +929,11 @@
 "Return to stack when editor closes" = "بازگشت به پشته پس از بستن ویرایشگر";
 "  Click on preview:" = "  کلیک روی پیش‌نمایش:";
 "  When opened in Editor:" = "  هنگام باز شدن در ویرایشگر:";
+
+/* Color picker magnifier */
+"Always" = "همیشه";
+"Hold ⌥ Option" = "نگه‌داشتن ⌥ Option";
+"Color picker magnifier:" = "ذره‌بین انتخاب رنگ:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "وقتی ذره‌بین نمایش داده می‌شود: برای کپی رنگ C و برای تغییر قالب Shift را بزنید.";
+"C copy" = "C کپی";
+"⇧ format" = "⇧ قالب";

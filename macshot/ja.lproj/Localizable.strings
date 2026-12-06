@@ -925,3 +925,11 @@
 "Return to stack when editor closes" = "エディタを閉じたらスタックに戻す";
 "  Click on preview:" = "  プレビューをクリック:";
 "  When opened in Editor:" = "  エディタで開いたとき:";
+
+/* Color picker magnifier */
+"Always" = "常に表示";
+"Hold ⌥ Option" = "⌥ Option を押している間";
+"Color picker magnifier:" = "カラーピッカー拡大鏡:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "拡大鏡の表示中は: C で色をコピー、Shift でフォーマットを切り替えます。";
+"C copy" = "C コピー";
+"⇧ format" = "⇧ フォーマット";

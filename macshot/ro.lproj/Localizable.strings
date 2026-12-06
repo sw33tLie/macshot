@@ -927,3 +927,11 @@
 "Return to stack when editor closes" = "Revino în stivă la închiderea editorului";
 "  Click on preview:" = "  Clic pe previzualizare:";
 "  When opened in Editor:" = "  La deschiderea în editor:";
+
+/* Color picker magnifier */
+"Always" = "Mereu";
+"Hold ⌥ Option" = "Menține apăsat ⌥ Option";
+"Color picker magnifier:" = "Lupa selectorului de culoare:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Cât timp lupa este vizibilă: apasă C pentru a copia culoarea și Shift pentru a schimba formatul.";
+"C copy" = "C copiază";
+"⇧ format" = "⇧ format";

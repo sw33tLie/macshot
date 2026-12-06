@@ -927,3 +927,11 @@
 "Return to stack when editor closes" = "Terug in stapel na sluiten editor";
 "  Click on preview:" = "  Klik op voorvertoning:";
 "  When opened in Editor:" = "  Bij openen in editor:";
+
+/* Color picker magnifier */
+"Always" = "Altijd";
+"Hold ⌥ Option" = "Houd ⌥ Option ingedrukt";
+"Color picker magnifier:" = "Kleurenkiemer-vergrootglas:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Terwijl het vergrootglas zichtbaar is: druk op C om de kleur te kopiëren en op Shift om het formaat te wijzigen.";
+"C copy" = "C kopiëren";
+"⇧ format" = "⇧ formaat";

@@ -923,3 +923,11 @@
 "Return to stack when editor closes" = "Tilbake i stabelen når redigeringsverktøyet lukkes";
 "  Click on preview:" = "  Klikk på forhåndsvisning:";
 "  When opened in Editor:" = "  Når den åpnes i redigering:";
+
+/* Color picker magnifier */
+"Always" = "Alltid";
+"Hold ⌥ Option" = "Hold ⌥ Option";
+"Color picker magnifier:" = "Fargevelgerforstørrelse:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Mens forstørrelsen er synlig: trykk C for å kopiere fargen, og Shift for å bytte format.";
+"C copy" = "C kopier";
+"⇧ format" = "⇧ format";

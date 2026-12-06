@@ -927,3 +927,11 @@
 "Return to stack when editor closes" = "Vrati u hrpu nakon zatvaranja uređivača";
 "  Click on preview:" = "  Klik na pregled:";
 "  When opened in Editor:" = "  Pri otvaranju u uređivaču:";
+
+/* Color picker magnifier */
+"Always" = "Uvijek";
+"Hold ⌥ Option" = "Držite ⌥ Option";
+"Color picker magnifier:" = "Povećalo za odabir boje:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Dok je povećalo vidljivo: pritisnite C za kopiranje boje, a Shift za promjenu formata.";
+"C copy" = "C kopiraj";
+"⇧ format" = "⇧ format";

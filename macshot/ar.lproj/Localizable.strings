@@ -929,3 +929,11 @@
 "Return to stack when editor closes" = "إعادة إلى المكدس عند إغلاق المحرر";
 "  Click on preview:" = "  النقر على المعاينة:";
 "  When opened in Editor:" = "  عند الفتح في المحرر:";
+
+/* Color picker magnifier */
+"Always" = "دائمًا";
+"Hold ⌥ Option" = "مع الضغط على ⌥ Option";
+"Color picker magnifier:" = "عدسة التقاط اللون:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "عند ظهور العدسة: اضغط C لنسخ اللون، وShift لتبديل التنسيق.";
+"C copy" = "C نسخ";
+"⇧ format" = "⇧ التنسيق";

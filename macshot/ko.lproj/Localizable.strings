@@ -927,3 +927,11 @@
 "Return to stack when editor closes" = "편집기를 닫으면 스택으로 복귀";
 "  Click on preview:" = "  미리보기 클릭 시:";
 "  When opened in Editor:" = "  편집기에서 열 때:";
+
+/* Color picker magnifier */
+"Always" = "항상";
+"Hold ⌥ Option" = "⌥ Option 누르는 동안";
+"Color picker magnifier:" = "색상 선택 돋보기:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "돋보기가 보이는 동안: C를 눌러 색상을 복사하고, Shift를 눌러 형식을 전환하세요.";
+"C copy" = "C 복사";
+"⇧ format" = "⇧ 형식";

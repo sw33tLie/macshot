@@ -927,3 +927,11 @@
 "Return to stack when editor closes" = "Nach Schließen des Editors zurück in den Stapel";
 "  Click on preview:" = "  Klick auf Vorschau:";
 "  When opened in Editor:" = "  Beim Öffnen im Editor:";
+
+/* Color picker magnifier */
+"Always" = "Immer";
+"Hold ⌥ Option" = "⌥ Option halten";
+"Color picker magnifier:" = "Farbpipetten-Lupe:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Wenn die Lupe sichtbar ist: C drücken, um die Farbe zu kopieren, und Umschalt, um das Format zu wechseln.";
+"C copy" = "C kopieren";
+"⇧ format" = "⇧ Format";

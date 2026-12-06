@@ -929,3 +929,11 @@
 "Return to stack when editor closes" = "החזר לערימה כשהעורך נסגר";
 "  Click on preview:" = "  לחיצה על התצוגה המקדימה:";
 "  When opened in Editor:" = "  בעת פתיחה בעורך:";
+
+/* Color picker magnifier */
+"Always" = "תמיד";
+"Hold ⌥ Option" = "החזקת ⌥ Option";
+"Color picker magnifier:" = "זכוכית מגדלת של בורר הצבעים:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "כשזכוכית המגדלת גלויה: הקישו C כדי להעתיק את הצבע, ו-Shift כדי להחליף פורמט.";
+"C copy" = "C העתקה";
+"⇧ format" = "⇧ פורמט";

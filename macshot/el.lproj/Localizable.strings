@@ -929,3 +929,11 @@
 "Return to stack when editor closes" = "Επιστροφή στη στοίβα όταν κλείσει ο επεξεργαστής";
 "  Click on preview:" = "  Κλικ στην προεπισκόπηση:";
 "  When opened in Editor:" = "  Όταν ανοίγει στον επεξεργαστή:";
+
+/* Color picker magnifier */
+"Always" = "Πάντα";
+"Hold ⌥ Option" = "Κράτημα του ⌥ Option";
+"Color picker magnifier:" = "Μεγεθυντικός φακός επιλογής χρώματος:";
+"While the magnifier is visible: press C to copy the color, Shift to switch format." = "Όσο ο φακός είναι ορατός: πατήστε C για αντιγραφή του χρώματος και Shift για αλλαγή μορφής.";
+"C copy" = "C αντιγραφή";
+"⇧ format" = "⇧ μορφή";
