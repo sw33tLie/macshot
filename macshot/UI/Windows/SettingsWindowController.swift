@@ -819,7 +819,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         magnifierModePopup = NSPopUpButton()
         let magnifierModes: [(MagnifierMode, String)] = [
             (.off, L("Off")),
-            (.holdOption, L("Hold ⌥ Option")),
+            (.optionToggle, L("Press ⌥ Option")),
             (.always, L("Always")),
         ]
         for (mode, title) in magnifierModes {

@@ -930,8 +930,9 @@
 
 /* Color picker magnifier */
 "Always" = "Sentiasa";
-"Hold ⌥ Option" = "Tahan ⌥ Option";
+"Press ⌥ Option" = "Tekan ⌥ Option";
 "Color picker magnifier:" = "Kanta pembesar pemilih warna:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Semasa kanta pembesar kelihatan: tekan C untuk menyalin warna, Shift untuk menukar format.";
 "C copy" = "C salin";
 "⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Pemilih Warna";

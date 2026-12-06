@@ -932,8 +932,9 @@
 
 /* Color picker magnifier */
 "Always" = "எப்போதும்";
-"Hold ⌥ Option" = "⌥ Option ஐ அழுத்திப் பிடிக்கவும்";
+"Press ⌥ Option" = "⌥ Option ஐ அழுத்தவும்";
 "Color picker magnifier:" = "நிறத் தேர்வி லென்ஸ்:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "லென்ஸ் தெரியும்போது: நிறத்தை நகலெடுக்க C ஐயும், வடிவத்தை மாற்ற Shift ஐயும் அழுத்தவும்.";
 "C copy" = "C நகல்";
 "⇧ format" = "⇧ வடிவம்";
+"  ·  ⌥ color picker" = "  ·  ⌥ நிறத் தேர்வி";

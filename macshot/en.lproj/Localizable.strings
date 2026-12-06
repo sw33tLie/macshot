@@ -929,8 +929,9 @@
 
 /* Color picker magnifier */
 "Always" = "Always";
-"Hold ⌥ Option" = "Hold ⌥ Option";
+"Press ⌥ Option" = "Press ⌥ Option";
 "Color picker magnifier:" = "Color picker magnifier:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "While the magnifier is visible: press C to copy the color, Shift to switch format.";
 "C copy" = "C copy";
 "⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Color Picker";

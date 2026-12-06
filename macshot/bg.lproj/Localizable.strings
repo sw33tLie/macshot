@@ -930,8 +930,9 @@
 
 /* Color picker magnifier */
 "Always" = "Винаги";
-"Hold ⌥ Option" = "Задржане на ⌥ Option";
+"Press ⌥ Option" = "Натиснете ⌥ Option";
 "Color picker magnifier:" = "Лупа за избор на цвят:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Докато лупата се вижда: натиснете C, за да копирате цвета, и Shift, за да смените формата.";
 "C copy" = "C копиране";
 "⇧ format" = "⇧ формат";
+"  ·  ⌥ color picker" = "  ·  ⌥ Избор на цвят";

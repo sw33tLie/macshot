@@ -930,8 +930,9 @@
 
 /* Color picker magnifier */
 "Always" = "Lagi";
-"Hold ⌥ Option" = "Pindutin nang matagal ang ⌥ Option";
+"Press ⌥ Option" = "Pindutin ang ⌥ Option";
 "Color picker magnifier:" = "Magnifier ng color picker:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Habang nakikita ang magnifier: pindutin ang C para kopyahin ang kulay, at Shift para lumipat ng format.";
 "C copy" = "C kopyahin";
 "⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Tagapili ng Kulay";

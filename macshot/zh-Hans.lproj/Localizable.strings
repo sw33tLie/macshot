@@ -930,8 +930,9 @@
 
 /* Color picker magnifier */
 "Always" = "始终显示";
-"Hold ⌥ Option" = "按住 ⌥ Option";
+"Press ⌥ Option" = "按一下 ⌥ Option";
 "Color picker magnifier:" = "取色放大镜：";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "放大镜显示时：按 C 复制颜色，按 Shift 切换格式。";
 "C copy" = "C 复制";
 "⇧ format" = "⇧ 切换格式";
+"  ·  ⌥ color picker" = "  ·  ⌥ 颜色选取器";

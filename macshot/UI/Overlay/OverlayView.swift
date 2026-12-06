@@ -703,11 +703,15 @@ class OverlayView: NSView {
     private var smartMarkerLineHeight: CGFloat?  // detected text line height at cursor (smart marker)
     private var colorSamplerPoint: NSPoint = .zero  // canvas space, for color picker tool
     private var colorSamplerBitmap: NSBitmapImageRep?  // cached bitmap for fast pixel sampling
-    // PixPin-style color picker magnifier (hold Option / always, per settings)
+    // PixPin-style color picker magnifier (Option toggles / always, per settings)
     private var magnifierPoint: NSPoint = .zero  // view space, last mouse position
     private var magnifierKeyMonitor: Any?
     private var magnifierFlagsMonitor: Any?
     private var magnifierShiftWasDown = false
+    private var magnifierOptionWasDown = false
+    /// Shared across the per-screen overlays: a tap of Option must toggle once
+    /// globally, not once per display, and Esc on one display hides it everywhere.
+    private static var magnifierToggledOn = false
     /// Identity-keyed rasterization cache: compositedImage() is itself cached,
     /// so the CGImage for it only has to be rendered once per annotation change
     /// instead of on every magnifier frame.
@@ -2538,7 +2542,7 @@ class OverlayView: NSView {
     }
 
     private func drawIdleHelperText() {
-        let line1: String
+        var line1: String
         let line3state: String
         switch snapMode {
         case .window:
@@ -2550,6 +2554,9 @@ class OverlayView: NSView {
         case .off:
             line1 = L("Drag to select  ·  Click for full screen")
             line3state = L("OFF")
+        }
+        if MagnifierMode.current == .optionToggle {
+            line1 += L("  ·  ⌥ color picker")
         }
         let line3prefix = L("Snap mode: ")
         let line3suffix = L("  (Tab to switch)")
@@ -3898,7 +3905,7 @@ class OverlayView: NSView {
         switch MagnifierMode.current {
         case .off: return false
         case .always: return true
-        case .holdOption: return NSEvent.modifierFlags.contains(.option)
+        case .optionToggle: return Self.magnifierToggledOn
         }
     }
 
@@ -3941,6 +3948,9 @@ class OverlayView: NSView {
     /// and therefore the magnifier — can be on another display's overlay.
     private func installMagnifierMonitors() {
         guard !isEditorMode, magnifierKeyMonitor == nil else { return }
+        // Fresh capture session: overlays are created per capture, so this is
+        // the point where a leftover toggle must not leak into the new session.
+        Self.magnifierToggledOn = false
         magnifierKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.handleMagnifierKeyDown(event) else { return event }
             return nil
@@ -3957,6 +3967,16 @@ class OverlayView: NSView {
         // Typing in a popover's text field (hex entry, emoji search) must win
         // even though the popover floats inside the overlay frame.
         if ForeignTextEditing.isActive(outside: window) || PopoverHelper.isVisible { return false }
+
+        // Esc closes a toggled-on magnifier instead of cancelling the capture:
+        // the visible panel reads as a mode the user is inside, and modes are
+        // what Esc conventionally backs out of. A second Esc still cancels.
+        if event.keyCode == 53, MagnifierMode.current == .optionToggle, Self.magnifierToggledOn {
+            Self.magnifierToggledOn = false
+            invalidateMagnifierRegion()
+            return true
+        }
+
         let mods = KeyboardShortcutMatcher.modifiers(in: event)
         guard !mods.contains(.command), !mods.contains(.control) else { return false }
         guard KeyboardShortcutMatcher.semanticCharacter(for: event) == "c" else { return false }
@@ -3965,8 +3985,19 @@ class OverlayView: NSView {
     }
 
     private func handleMagnifierFlagsChanged(_ event: NSEvent) {
-        // Option press/release toggles visibility in hold-Option mode; either way
-        // the panel area needs a redraw even though the mouse didn't move.
+        // A tap of Option toggles the magnifier. Only the overlay the mouse is on
+        // evaluates the tap: every overlay sees every flagsChanged, so without
+        // that gate one tap would flip the shared state once per display. Mid-drag
+        // taps are ignored — Option is a drag modifier there (resize-from-center
+        // and friends), not a color picking gesture.
+        let optionDown = event.modifierFlags.contains(.option)
+        if optionDown, !magnifierOptionWasDown, MagnifierMode.current == .optionToggle,
+           !magnifierDragInProgress, window?.frame.contains(NSEvent.mouseLocation) == true {
+            Self.magnifierToggledOn.toggle()
+        }
+        magnifierOptionWasDown = optionDown
+
+        // Toggling doesn't move the mouse, so the panel area needs an explicit redraw.
         invalidateMagnifierRegion()
         if magnifierIsVisible, let live = liveMouseViewPoint() {
             magnifierPoint = live
@@ -4007,6 +4038,9 @@ class OverlayView: NSView {
         }
 
         if state == .idle {
+            // The copy-and-exit flow destroys the overlay a beat later, so the
+            // confirmation can't live inside it — it floats in its own panel.
+            ColorCopyToastController.show(color: sample.color, text: text)
             overlayDelegate?.overlayViewDidCancel()
         } else {
             showOverlayError(String(format: L("Copied %@"), text))
@@ -11185,7 +11219,9 @@ class OverlayView: NSView {
         colorSamplerBitmap = nil
         magnifierPoint = .zero
         magnifierShiftWasDown = false
+        magnifierOptionWasDown = false
         magnifierCachedCGImage = nil
+        Self.magnifierToggledOn = false
         overlayErrorTimer?.invalidate()
         overlayErrorTimer = nil
         overlayErrorMessage = nil

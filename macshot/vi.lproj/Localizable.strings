@@ -928,8 +928,9 @@
 
 /* Color picker magnifier */
 "Always" = "Luôn luôn";
-"Hold ⌥ Option" = "Giữ ⌥ Option";
+"Press ⌥ Option" = "Nhấn ⌥ Option";
 "Color picker magnifier:" = "Kính lúp chọn màu:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Khi kính lúp hiển thị: nhấn C để sao chép màu, Shift để đổi định dạng.";
 "C copy" = "C sao chép";
 "⇧ format" = "⇧ định dạng";
+"  ·  ⌥ color picker" = "  ·  ⌥ Bộ chọn màu";

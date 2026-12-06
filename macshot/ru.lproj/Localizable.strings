@@ -930,8 +930,9 @@
 
 /* Color picker magnifier */
 "Always" = "Всегда";
-"Hold ⌥ Option" = "Удерживать ⌥ Option";
+"Press ⌥ Option" = "Нажмите ⌥ Option";
 "Color picker magnifier:" = "Лупа пипетки:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Пока лупа видна: нажмите C, чтобы скопировать цвет, и Shift, чтобы сменить формат.";
 "C copy" = "C копировать";
 "⇧ format" = "⇧ формат";
+"  ·  ⌥ color picker" = "  ·  ⌥ Палитра";

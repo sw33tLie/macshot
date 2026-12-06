@@ -932,8 +932,9 @@
 
 /* Color picker magnifier */
 "Always" = "Увек";
-"Hold ⌥ Option" = "Држати ⌥ Option";
+"Press ⌥ Option" = "Pritisnite ⌥ Option";
 "Color picker magnifier:" = "Лупа за избор боје:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Док је лупа видљива: притисните C да копирате боју, а Shift да промените формат.";
 "C copy" = "C копирај";
 "⇧ format" = "⇧ формат";
+"  ·  ⌥ color picker" = "  ·  ⌥ Бирач боја";

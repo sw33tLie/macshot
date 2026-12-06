@@ -928,8 +928,9 @@
 
 /* Color picker magnifier */
 "Always" = "Selalu";
-"Hold ⌥ Option" = "Tahan ⌥ Option";
+"Press ⌥ Option" = "Tekan ⌥ Option";
 "Color picker magnifier:" = "Kaca pembesar pemilih warna:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Saat kaca pembesar terlihat: tekan C untuk menyalin warna, Shift untuk mengganti format.";
 "C copy" = "C salin";
 "⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Pemilih Warna";

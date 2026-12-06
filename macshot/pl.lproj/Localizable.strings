@@ -928,8 +928,9 @@
 
 /* Color picker magnifier */
 "Always" = "Zawsze";
-"Hold ⌥ Option" = "Przytrzymaj ⌥ Option";
+"Press ⌥ Option" = "Naciśnij ⌥ Option";
 "Color picker magnifier:" = "Lupa próbnika kolorów:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Gdy lupa jest widoczna: naciśnij C, aby skopiować kolor, i Shift, aby zmienić format.";
 "C copy" = "C kopiuj";
 "⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Wybór koloru";

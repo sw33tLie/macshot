@@ -930,8 +930,9 @@
 
 /* Color picker magnifier */
 "Always" = "Uvijek";
-"Hold ⌥ Option" = "Držite ⌥ Option";
+"Press ⌥ Option" = "Pritisnite ⌥ Option";
 "Color picker magnifier:" = "Povećalo za odabir boje:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Dok je povećalo vidljivo: pritisnite C za kopiranje boje, a Shift za promjenu formata.";
 "C copy" = "C kopiraj";
 "⇧ format" = "⇧ format";
+"  ·  ⌥ color picker" = "  ·  ⌥ Birač boja";

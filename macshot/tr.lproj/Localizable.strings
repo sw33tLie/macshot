@@ -932,8 +932,9 @@
 
 /* Color picker magnifier */
 "Always" = "Her zaman";
-"Hold ⌥ Option" = "⌥ Option tuşunu basılı tut";
+"Press ⌥ Option" = "⌥ Option'a basın";
 "Color picker magnifier:" = "Renk seçici büyüteci:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Büyüteç görünürken: rengi kopyalamak için C'ye, biçimi değiştirmek için Shift'e basın.";
 "C copy" = "C kopyala";
 "⇧ format" = "⇧ biçim";
+"  ·  ⌥ color picker" = "  ·  ⌥ Renk Seçici";

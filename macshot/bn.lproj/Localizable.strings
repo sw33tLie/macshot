@@ -932,8 +932,9 @@
 
 /* Color picker magnifier */
 "Always" = "সর্বদা";
-"Hold ⌥ Option" = "⌥ Option চেপে ধরুন";
+"Press ⌥ Option" = "⌥ Option চাপুন";
 "Color picker magnifier:" = "কালার পিকার ম্যাগনিফায়ার:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "ম্যাগনিফায়ার দৃশ্যমান থাকলে: রঙ কপি করতে C চাপুন, ফর্ম্যাট বদলাতে Shift চাপুন।";
 "C copy" = "C কপি";
 "⇧ format" = "⇧ ফর্ম্যাট";
+"  ·  ⌥ color picker" = "  ·  ⌥ রং নির্বাচক";

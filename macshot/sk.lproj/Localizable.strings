@@ -930,8 +930,9 @@
 
 /* Color picker magnifier */
 "Always" = "Vždy";
-"Hold ⌥ Option" = "Podržte ⌥ Option";
+"Press ⌥ Option" = "Stlačte ⌥ Option";
 "Color picker magnifier:" = "Lupa výberu farby:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Keď je lupa viditeľná: stlačte C na skopírovanie farby a Shift na zmenu formátu.";
 "C copy" = "C kopírovať";
 "⇧ format" = "⇧ formát";
+"  ·  ⌥ color picker" = "  ·  ⌥ Výber farby";

@@ -86,7 +86,7 @@ nonisolated enum MagnifierColorFormat: Int, CaseIterable, Sendable {
 /// When the capture magnifier appears. Stored in UserDefaults as an Int.
 nonisolated enum MagnifierMode: Int, Sendable {
     case off = 0
-    case holdOption = 1
+    case optionToggle = 1
     case always = 2
 
     static let defaultsKey = "magnifierMode"
@@ -95,8 +95,8 @@ nonisolated enum MagnifierMode: Int, Sendable {
         let raw = UserDefaults.standard.integer(forKey: defaultsKey)
         // Absent defaults read back as 0, but the feature should be
         // discoverable out of the box: only an explicit 0 means off.
-        if UserDefaults.standard.object(forKey: defaultsKey) == nil { return .holdOption }
-        return MagnifierMode(rawValue: raw) ?? .holdOption
+        if UserDefaults.standard.object(forKey: defaultsKey) == nil { return .optionToggle }
+        return MagnifierMode(rawValue: raw) ?? .optionToggle
     }
 
     static func set(_ mode: MagnifierMode) {

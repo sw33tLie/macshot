@@ -911,8 +911,9 @@
 
 /* Color picker magnifier */
 "Always" = "Sempre";
-"Hold ⌥ Option" = "Tieni premuto ⌥ Option";
+"Press ⌥ Option" = "Premi ⌥ Option";
 "Color picker magnifier:" = "Lente del selettore colore:";
 "While the magnifier is visible: press C to copy the color, Shift to switch format." = "Quando la lente è visibile: premi C per copiare il colore e Maiusc per cambiare formato.";
 "C copy" = "C copia";
 "⇧ format" = "⇧ formato";
+"  ·  ⌥ color picker" = "  ·  ⌥ Selettore colore";
