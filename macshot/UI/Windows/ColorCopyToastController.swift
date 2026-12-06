@@ -48,7 +48,9 @@ final class ColorCopyToastController {
             backing: .buffered,
             defer: false
         )
-        panel.level = .floating
+        // Above the capture overlays (they sit at level 257): the selected-state
+        // copy confirms while they are still on screen.
+        panel.level = NSWindow.Level(258)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true

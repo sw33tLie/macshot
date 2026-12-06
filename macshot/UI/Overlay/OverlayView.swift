@@ -4037,14 +4037,12 @@ class OverlayView: NSView {
             UserDefaults.standard.set(1.0, forKey: "lastUsedColorOpacity")
         }
 
+        // The confirmation floats in its own panel: in the copy-and-exit flow
+        // the overlay is gone a beat later, and in every other state the toast
+        // next to the cursor beats a banner at the far end of the screen.
+        ColorCopyToastController.show(color: sample.color, text: text)
         if state == .idle {
-            // The copy-and-exit flow destroys the overlay a beat later, so the
-            // confirmation can't live inside it — it floats in its own panel.
-            ColorCopyToastController.show(color: sample.color, text: text)
             overlayDelegate?.overlayViewDidCancel()
-        } else {
-            showOverlayError(String(format: L("Copied %@"), text))
-            needsDisplay = true
         }
     }
 
@@ -6402,8 +6400,7 @@ class OverlayView: NSView {
             if let result = sampleCanvasColor(at: viewToCanvas(point)) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(result.hex, forType: .string)
-                showOverlayError(String(format: L("Copied %@"), result.hex))
-                needsDisplay = true
+                ColorCopyToastController.show(color: result.color, text: result.hex)
             }
             return
         }
@@ -7912,8 +7909,7 @@ class OverlayView: NSView {
             if let result = sampleCanvasColor(at: viewToCanvas(point)) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(result.hex, forType: .string)
-                showOverlayError(String(format: L("Copied %@"), result.hex))
-                needsDisplay = true
+                ColorCopyToastController.show(color: result.color, text: result.hex)
             }
             return
         }
