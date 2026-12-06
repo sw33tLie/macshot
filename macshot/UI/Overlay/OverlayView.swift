@@ -4058,6 +4058,13 @@ class OverlayView: NSView {
         ColorCopyToastController.show(color: sample.color, text: text)
         if state == .idle {
             overlayDelegate?.overlayViewDidCancel()
+        } else if MagnifierMode.current == .optionToggle {
+            // Copying concludes the picking intent — in the tool-apply flow the
+            // user is about to draw, and everywhere else the panel is just noise
+            // once the color is out. Always-on mode is exempt: there is no
+            // picking session to end when the user asked for permanent display.
+            Self.magnifierToggledOn = false
+            updateMagnifierPanel()
         }
     }
 
