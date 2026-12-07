@@ -252,6 +252,9 @@
 "Launch at login" = "Lancar semasa log masuk";
 "Show snap alignment guides" = "Tunjuk panduan penjajaran lekat";
 "Snap selection edges to image boundaries" = "Lekatkan tepi pilihan pada sempadan imej";
+"Auto-trim selection on mouse release" = "Pangkas pilihan secara automatik apabila butang tetikus dilepaskan";
+"Auto-trim padding (px):" = "Jidar selepas pemangkasan automatik (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Tekan dan tahan kekunci Option semasa melepaskan butang tetikus untuk mengekalkan pilihan asal.";
 "Enhance browser and Electron element snapping" = "Tingkatkan penjerapan elemen penyegerak dan Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Membina pokok aksesibilitas aplikasi sasaran dalam Mod Elemen. Lumpuhkan ini jika penyegerak atau aplikasi Electron menjadi perlahan atau mempunyai masukan input.";
 "Capture mouse cursor in screenshot" = "Tangkap kursor tetikus dalam tangkapan skrin";

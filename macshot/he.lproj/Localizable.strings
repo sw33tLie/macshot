@@ -237,6 +237,9 @@
 "Launch at login" = "הפעל בהתחברות";
 "Show snap alignment guides" = "הצג קווי הצמדה";
 "Snap selection edges to image boundaries" = "הצמד את קצות הבחירה לגבולות התמונה";
+"Auto-trim selection on mouse release" = "חיתוך אוטומטי של שוליים ריקים בעת שחרור לחצן העכבר";
+"Auto-trim padding (px):" = "שוליים לאחר חיתוך אוטומטי (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "כדי לשמור על הבחירה המקורית, יש להחזיק את מקש Option לחוץ בעת שחרור לחצן העכבר.";
 "Capture mouse cursor in screenshot" = "לכוד סמן עכבר בצילום מסך";
 "Double-click selection to copy" = "לחיצה כפולה על הבחירה להעתקה";
 "Hide capture instructions" = "הסתר הוראות צילום";

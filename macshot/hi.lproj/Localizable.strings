@@ -237,6 +237,9 @@
 "Launch at login" = "लॉगिन पर लॉन्च करें";
 "Show snap alignment guides" = "स्नैप संरेखण गाइड दिखाएँ";
 "Snap selection edges to image boundaries" = "चयन के किनारों को छवि की सीमाओं पर स्नैप करें";
+"Auto-trim selection on mouse release" = "माउस बटन छोड़ने पर खाली किनारे अपने आप काटें";
+"Auto-trim padding (px):" = "अपने आप काटने के बाद बचा हाशिया (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "मूल चयन बनाए रखने के लिए माउस बटन छोड़ते समय Option कुंजी दबाए रखें।";
 "Capture mouse cursor in screenshot" = "स्क्रीनशॉट में माउस कर्सर कैप्चर करें";
 "Double-click selection to copy" = "कॉपी करने के लिए चयन पर डबल-क्लिक करें";
 "Hide capture instructions" = "कैप्चर निर्देश छिपाएँ";

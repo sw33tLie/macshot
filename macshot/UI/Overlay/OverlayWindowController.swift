@@ -18,6 +18,13 @@ struct CaptureAnnotationData {
 
 private final class ScreenshotOverlayRootView: NSView {
     private let previewLayer = CALayer()
+    private let horizontalAlignmentGuide = CALayer()
+    private let verticalAlignmentGuide = CALayer()
+    private var alignmentGuidePoint: NSPoint?
+    private var autoTrimLayers: [CAShapeLayer] = []
+    private var autoTrimBounds: NSRect?
+    private var autoTrimGeneration: UInt64 = 0
+    private var autoTrimCompletion: (() -> Void)?
     let overlayView: OverlayView
 
     init(frame: NSRect, overlayView: OverlayView) {
@@ -29,6 +36,16 @@ private final class ScreenshotOverlayRootView: NSView {
         previewLayer.contentsGravity = .resize
         previewLayer.masksToBounds = true
         layer?.addSublayer(previewLayer)
+        // Keep the same two layers for the lifetime of the pooled overlay.
+        let guideActions: [String: CAAction] = [
+            "position": NSNull(), "bounds": NSNull(), "hidden": NSNull(),
+            "backgroundColor": NSNull(), "contentsScale": NSNull(),
+        ]
+        for guide in [horizontalAlignmentGuide, verticalAlignmentGuide] {
+            guide.actions = guideActions
+            guide.isHidden = true
+            layer?.insertSublayer(guide, above: previewLayer)
+        }
         overlayView.frame = bounds
         overlayView.autoresizingMask = [.width, .height]
         addSubview(overlayView)
@@ -41,12 +58,22 @@ private final class ScreenshotOverlayRootView: NSView {
 
     override func layout() {
         super.layout()
+        if let autoTrimBounds, autoTrimBounds != bounds {
+            finishAutoTrimPresentation()
+        }
         previewLayer.frame = bounds
+        if let alignmentGuidePoint { updateCaptureAlignmentGuides(alignmentGuidePoint) }
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if let alignmentGuidePoint { updateCaptureAlignmentGuides(alignmentGuidePoint) }
     }
 
     func setScreenshotPreviewImage(_ cgImage: CGImage) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        finishAutoTrimPresentation()
         previewLayer.frame = bounds
         previewLayer.contentsScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         previewLayer.contents = cgImage
@@ -55,8 +82,157 @@ private final class ScreenshotOverlayRootView: NSView {
     }
 
     func clearScreenshotPreview() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        finishAutoTrimPresentation()
+        updateCaptureAlignmentGuides(nil)
         previewLayer.contents = nil
         overlayView.usesExternalScreenshotPreview = false
+        CATransaction.commit()
+    }
+
+    func updateCaptureAlignmentGuides(_ point: NSPoint?) {
+        guard let point, let window,
+              let frames = Self.alignmentGuideFrames(in: convertToBacking(bounds),
+                                                     at: convertToBacking(convert(point, from: overlayView))) else {
+            alignmentGuidePoint = nil
+            if !horizontalAlignmentGuide.isHidden {
+                horizontalAlignmentGuide.isHidden = true
+                verticalAlignmentGuide.isHidden = true
+            }
+            return
+        }
+
+        alignmentGuidePoint = point
+        let horizontal = convertFromBacking(frames.horizontal)
+        let vertical = convertFromBacking(frames.vertical)
+        if horizontalAlignmentGuide.frame != horizontal { horizontalAlignmentGuide.frame = horizontal }
+        if verticalAlignmentGuide.frame != vertical { verticalAlignmentGuide.frame = vertical }
+        if horizontalAlignmentGuide.contentsScale != window.backingScaleFactor {
+            horizontalAlignmentGuide.contentsScale = window.backingScaleFactor
+            verticalAlignmentGuide.contentsScale = window.backingScaleFactor
+        }
+        if horizontalAlignmentGuide.isHidden {
+            let color = ToolbarLayout.accentColor.cgColor
+            horizontalAlignmentGuide.backgroundColor = color
+            verticalAlignmentGuide.backgroundColor = color
+            horizontalAlignmentGuide.isHidden = false
+            verticalAlignmentGuide.isHidden = false
+        }
+    }
+
+    private static func alignmentGuideFrames(
+        in bounds: NSRect, at point: NSPoint
+    ) -> (horizontal: NSRect, vertical: NSRect)? {
+        guard bounds.contains(point) else { return nil }
+        // Use whole backing pixels, including at Retina scale and fractional view origins.
+        let xMin = bounds.minX.rounded(.up)
+        let yMin = bounds.minY.rounded(.up)
+        let xMax = bounds.maxX.rounded(.down)
+        let yMax = bounds.maxY.rounded(.down)
+        guard xMax > xMin, yMax > yMin else { return nil }
+        let x = min(max(point.x.rounded(.down), xMin), xMax - 1)
+        let y = min(max(point.y.rounded(.down), yMin), yMax - 1)
+        return (
+            NSRect(x: xMin, y: y, width: xMax - xMin, height: 1),
+            NSRect(x: x, y: yMin, width: 1, height: yMax - yMin)
+        )
+    }
+
+    func startAutoTrimPresentation(
+        from: NSRect, to: NSRect, dimOutside: Bool, completion: @escaping () -> Void
+    ) {
+        stopAutoTrimPresentation()
+        let from = convert(from, from: overlayView)
+        let to = convert(to, from: overlayView)
+        guard let layer, previewLayer.contents != nil, from != to,
+              !from.isEmpty, !to.isEmpty, bounds.contains(from), bounds.contains(to) else {
+            completion()
+            return
+        }
+
+        autoTrimBounds = bounds
+        autoTrimCompletion = completion
+        let generation = autoTrimGeneration
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak self] in
+            Task { @MainActor in
+                guard let self, self.autoTrimGeneration == generation else { return }
+                self.finishAutoTrimPresentation()
+            }
+        }
+
+        // Insert above the screenshot and below the OverlayView's backing layer and toolbar subviews.
+        var lowerLayer = previewLayer
+        if dimOutside {
+            let dim = CAShapeLayer()
+            dim.fillRule = .evenOdd
+            dim.fillColor = NSColor.black.withAlphaComponent(0.45).cgColor
+            layer.insertSublayer(dim, above: lowerLayer)
+            animateAutoTrimPath(on: dim, from: autoTrimDimPath(hole: from), to: autoTrimDimPath(hole: to))
+            lowerLayer = dim
+        }
+
+        let outline = CAShapeLayer()
+        outline.fillColor = nil
+        outline.strokeColor = ToolbarLayout.accentColor.cgColor
+        outline.lineWidth = 2
+        layer.insertSublayer(outline, above: lowerLayer)
+        animateAutoTrimPath(on: outline, from: CGPath(rect: from, transform: nil),
+                            to: CGPath(rect: to, transform: nil))
+
+        overlayView.needsDisplay = true
+        overlayView.displayIfNeeded()
+        CATransaction.commit()
+    }
+
+    private func autoTrimDimPath(hole: NSRect) -> CGPath {
+        let path = CGMutablePath()
+        path.addRect(bounds)
+        path.addRect(hole)
+        return path
+    }
+
+    private func animateAutoTrimPath(on shape: CAShapeLayer, from: CGPath, to: CGPath) {
+        shape.frame = bounds
+        shape.bounds = bounds
+        shape.contentsScale = previewLayer.contentsScale
+        shape.path = to
+        let animation = CABasicAnimation(keyPath: "path")
+        animation.fromValue = from
+        animation.toValue = to
+        animation.duration = 0.12
+        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        shape.add(animation, forKey: "path")
+        autoTrimLayers.append(shape)
+    }
+
+    func stopAutoTrimPresentation() {
+        guard !autoTrimLayers.isEmpty else { return }
+        autoTrimGeneration &+= 1
+        autoTrimCompletion = nil
+        autoTrimBounds = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in autoTrimLayers {
+            layer.removeAllAnimations()
+            layer.removeFromSuperlayer()
+        }
+        autoTrimLayers.removeAll()
+        if !overlayView.isPresentingAutoTrim { overlayView.displayIfNeeded() }
+        CATransaction.commit()
+    }
+
+    private func finishAutoTrimPresentation() {
+        guard let completion = autoTrimCompletion else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        stopAutoTrimPresentation()
+        completion()
+        overlayView.needsDisplay = true
+        overlayView.displayIfNeeded()
+        CATransaction.commit()
     }
 }
 
@@ -221,6 +397,16 @@ class OverlayWindowController {
                 rootView?.clearScreenshotPreview()
             }
         }
+        view.startAutoTrimPresentation = { [weak rootView] from, to, dimOutside, completion in
+            guard let rootView else { completion(); return }
+            rootView.startAutoTrimPresentation(from: from, to: to, dimOutside: dimOutside, completion: completion)
+        }
+        view.stopAutoTrimPresentation = { [weak rootView] in
+            rootView?.stopAutoTrimPresentation()
+        }
+        view.updateCaptureAlignmentGuides = { [weak rootView] point in
+            rootView?.updateCaptureAlignmentGuides(point)
+        }
 
         window.contentView = rootView
         self.overlayWindow = window
@@ -257,6 +443,7 @@ class OverlayWindowController {
         timingMark?("after makeKeyAndOrderFront isVisible=\(window.isVisible) isKey=\(window.isKeyWindow)")
         if let view = overlayView {
             window.makeFirstResponder(view)
+            view.showCaptureAlignmentAtCursor()
         }
         timingMark?("after makeFirstResponder")
         // Window is now key — resetCursorRects (called by AppKit on key change)

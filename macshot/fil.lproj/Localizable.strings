@@ -252,6 +252,9 @@
 "Launch at login" = "Buksan kapag nag-login";
 "Show snap alignment guides" = "Ipakita ang mga gabay sa pagkakahanay";
 "Snap selection edges to image boundaries" = "I-snap ang mga gilid ng seleksiyon sa hangganan ng imahe";
+"Auto-trim selection on mouse release" = "Awtomatikong i-crop ang seleksiyon kapag binitawan ang button ng mouse";
+"Auto-trim padding (px):" = "Margin pagkatapos ng awtomatikong pag-crop (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Pindutin nang matagal ang Option habang binibitawan ang button ng mouse para panatilihin ang orihinal na seleksiyon.";
 "Enhance browser and Electron element snapping" = "Pahusayin ang element snapping ng browser at Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Gumagawa ng accessibility tree ng target app sa Element mode. I-disable ito kung mabagal ang browser o Electron app o may mga problema sa input.";
 "Capture mouse cursor in screenshot" = "Isama ang cursor ng mouse sa screenshot";

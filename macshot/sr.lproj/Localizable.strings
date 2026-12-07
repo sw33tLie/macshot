@@ -257,6 +257,9 @@
 "Launch at login" = "Покрени при пријављивању";
 "Show snap alignment guides" = "Прикажи водиље за поравнање";
 "Snap selection edges to image boundaries" = "Привежи ивице избора уз границе слике";
+"Auto-trim selection on mouse release" = "Аутоматски опсеци избор при отпуштању дугмета миша";
+"Auto-trim padding (px):" = "Маргина после аутоматског опсецања (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Држи тастер Option док отпушташ дугме миша да би задржао изворни избор.";
 "Enhance browser and Electron element snapping" = "Побољшај лепљење елемената у прегледачу и Electron-у";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Гради стабло доступности циљне апликације у режиму елемената. Онемогућите ако прегледач или Electron апликација постане спора или има проблема са уносом.";
 "Capture mouse cursor in screenshot" = "Сними курсор миша на снимку екрана";

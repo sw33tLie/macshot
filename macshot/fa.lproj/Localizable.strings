@@ -237,6 +237,9 @@
 "Launch at login" = "اجرا هنگام ورود";
 "Show snap alignment guides" = "نمایش خطوط راهنمای تراز";
 "Snap selection edges to image boundaries" = "چسباندن لبه‌های انتخاب به مرزهای تصویر";
+"Auto-trim selection on mouse release" = "برش خودکار حاشیه‌های خالی هنگام رها کردن دکمهٔ ماوس";
+"Auto-trim padding (px):" = "حاشیهٔ باقی‌مانده پس از برش خودکار (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "برای حفظ محدودهٔ انتخاب‌شدهٔ اولیه، هنگام رها کردن دکمهٔ ماوس کلید Option را نگه دارید.";
 "Capture mouse cursor in screenshot" = "ضبط نشانگر موس در تصویر صفحه";
 "Double-click selection to copy" = "دوبار کلیک روی انتخاب برای کپی";
 "Hide capture instructions" = "پنهان کردن راهنمای تصویربرداری";

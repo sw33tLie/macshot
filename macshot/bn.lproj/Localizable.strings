@@ -240,6 +240,9 @@
 "Launch at login" = "লগইনে চালু করুন";
 "Show snap alignment guides" = "স্ন্যাপ সারিবদ্ধকরণ গাইড দেখান";
 "Snap selection edges to image boundaries" = "নির্বাচনের প্রান্তগুলি ছবির সীমানায় স্ন্যাপ করুন";
+"Auto-trim selection on mouse release" = "মাউস বোতাম ছাড়লে ফাঁকা প্রান্ত স্বয়ংক্রিয়ভাবে ছাঁটুন";
+"Auto-trim padding (px):" = "স্বয়ংক্রিয় ছাঁটাইয়ের পরের মার্জিন (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "মূল নির্বাচন বজায় রাখতে মাউস বোতাম ছাড়ার সময় Option কী চেপে রাখুন।";
 "Capture mouse cursor in screenshot" = "স্ক্রিনশটে মাউস কার্সর ক্যাপচার করুন";
 "Double-click selection to copy" = "কপি করতে নির্বাচনে ডাবল-ক্লিক করুন";
 "Hide capture instructions" = "ক্যাপচার নির্দেশাবলী লুকান";

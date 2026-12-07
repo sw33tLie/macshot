@@ -222,6 +222,9 @@
 "Launch at login" = "Launch at login";
 "Show snap alignment guides" = "Show snap alignment guides";
 "Snap selection edges to image boundaries" = "Snap selection edges to image boundaries";
+"Auto-trim selection on mouse release" = "Auto-trim selection on mouse release";
+"Auto-trim padding (px):" = "Auto-trim padding (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Hold Option when releasing the mouse to keep the original selection.";
 "Enhance browser and Electron element snapping" = "Enhance browser and Electron element snapping";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues.";
 "Capture mouse cursor in screenshot" = "Capture mouse cursor in screenshot";

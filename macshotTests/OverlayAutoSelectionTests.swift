@@ -18,11 +18,12 @@ final class OverlayAutoSelectionTests: XCTestCase {
         return (view, delegate)
     }
 
-    private func mouseEvent(_ type: NSEvent.EventType, at point: NSPoint, clickCount: Int = 1) -> NSEvent {
+    private func mouseEvent(_ type: NSEvent.EventType, at point: NSPoint, clickCount: Int = 1,
+                            modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
         guard let event = NSEvent.mouseEvent(
             with: type,
             location: point,
-            modifierFlags: [],
+            modifierFlags: modifiers,
             timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: 0,
             context: nil,
@@ -35,10 +36,11 @@ final class OverlayAutoSelectionTests: XCTestCase {
         return event
     }
 
-    private func drag(_ view: OverlayView, from start: NSPoint, to end: NSPoint) {
+    private func drag(_ view: OverlayView, from start: NSPoint, to end: NSPoint,
+                      modifiers: NSEvent.ModifierFlags = []) {
         view.mouseDown(with: mouseEvent(.leftMouseDown, at: start))
-        view.mouseDragged(with: mouseEvent(.leftMouseDragged, at: end))
-        view.mouseUp(with: mouseEvent(.leftMouseUp, at: end))
+        view.mouseDragged(with: mouseEvent(.leftMouseDragged, at: end, modifiers: modifiers))
+        view.mouseUp(with: mouseEvent(.leftMouseUp, at: end, modifiers: modifiers))
     }
 
     private func anchorSelect(_ view: OverlayView, from start: NSPoint, to end: NSPoint) {
@@ -137,6 +139,203 @@ final class OverlayAutoSelectionTests: XCTestCase {
             XCTAssertEqual(delegate.quickSaveRequests, 0)
             XCTAssertEqual(delegate.confirms, 0)
         }
+    }
+
+    // MARK: - Auto-trim ordinary area captures
+
+    private let trimBox = NSRect(x: 20, y: 25, width: 140, height: 90)
+    private let trimContent = NSRect(x: 48, y: 43, width: 84, height: 39)
+
+    private var autoTrimDefaults: [String: Any?] {
+        snapOff.merging([
+            SelectionAutoTrim.enabledKey: true,
+            SelectionAutoTrim.paddingKey: 0,
+            "boundarySnapEnabled": false,
+            "openEditorAfterSelection": false,
+            "preSelectionResolutionPresetKind": 1,
+        ]) { _, feature in feature }
+    }
+
+    private func makeTrimOverlay(scale: Int = 1) throws -> (OverlayView, RecordingOverlayDelegate) {
+        let (view, delegate) = makeOverlay(width: 200, height: 150)
+        let fixture = ImageProbe.makeImage(width: 200 * scale, height: 150 * scale) { context in
+            context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(view.bounds)
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill(trimContent)
+        }
+        let image = try XCTUnwrap(fixture.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        view.screenshotImage = NSImage(cgImage: image, size: view.bounds.size)
+        return (view, delegate)
+    }
+
+    private func dragTrimBox(_ view: OverlayView, modifiers: NSEvent.ModifierFlags = []) {
+        drag(view, from: NSPoint(x: trimBox.minX, y: trimBox.minY),
+             to: NSPoint(x: trimBox.maxX, y: trimBox.maxY), modifiers: modifiers)
+    }
+
+    func testCaptureAlignmentGuidesFollowThePointerAndHideOnRelease() async throws {
+        try autoreleasepool {
+            let (view, delegate) = try makeTrimOverlay()
+            defer {
+                view.reset()
+                withExtendedLifetime(delegate) {}
+            }
+            var guide: NSPoint?
+            view.updateCaptureAlignmentGuides = { guide = $0 }
+            let start = NSPoint(x: trimBox.minX, y: trimBox.minY)
+            let end = NSPoint(x: trimBox.maxX, y: trimBox.maxY)
+            withDefaults(autoTrimDefaults.merging([SelectionAutoTrim.enabledKey: false]) { _, setting in setting }) {
+                view.mouseMoved(with: mouseEvent(.mouseMoved, at: start))
+                XCTAssertEqual(guide, start)
+                view.remoteSelectionRect = trimBox
+                XCTAssertNil(guide)
+                view.mouseMoved(with: mouseEvent(.mouseMoved, at: start))
+                XCTAssertNil(guide)
+                view.remoteSelectionRect = .zero
+                view.mouseDown(with: mouseEvent(.leftMouseDown, at: start))
+                view.mouseDragged(with: mouseEvent(.leftMouseDragged, at: end))
+                XCTAssertEqual(guide, end)
+                view.mouseUp(with: mouseEvent(.leftMouseUp, at: end))
+                XCTAssertNil(guide)
+                XCTAssertEqual(view.selectionRect, trimBox)
+
+                view.clearSelection()
+                view.mouseMoved(with: mouseEvent(.mouseMoved, at: start))
+                view.mouseExited(with: mouseEvent(.mouseMoved, at: start))
+                XCTAssertNil(guide)
+                view.autoOCRMode = true
+                view.mouseMoved(with: mouseEvent(.mouseMoved, at: start))
+                XCTAssertNil(guide)
+            }
+        }
+    }
+
+    func testAutoTrimFinishesBeforeTheEditorOpensAndUsesNativePixels() async throws {
+        let (view, delegate) = try autoreleasepool { try makeTrimOverlay(scale: 2) }
+        let opened = expectation(description: "opens editor after trimming")
+        delegate.onDetach = {
+            XCTAssertEqual(view.selectionRect, self.trimContent)
+            opened.fulfill()
+        }
+        withDefaults(autoTrimDefaults.merging(["openEditorAfterSelection": true]) { _, setting in setting }) {
+            dragTrimBox(view)
+            XCTAssertEqual(view.state, .selecting)
+            XCTAssertEqual(view.selectionRect, trimBox)
+            let copy = TestKeyEvent.keyDown(characters: "c", keyCode: TestKeyEvent.Code.c, modifiers: .command)
+            XCTAssertTrue(view.performKeyEquivalent(with: copy))
+            XCTAssertEqual(delegate.confirms, 0)
+        }
+        await fulfillment(of: [opened], timeout: 5)
+        try autoreleasepool {
+            defer {
+                delegate.onDetach = nil
+                view.reset()
+            }
+            let captured = try XCTUnwrap(view.captureSelectedRegion())
+            let bitmap = try XCTUnwrap(captured.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            XCTAssertEqual(bitmap.width, Int(trimContent.width) * 2)
+            XCTAssertEqual(bitmap.height, Int(trimContent.height) * 2)
+            let copyKey = ToolShortcutManager.key(for: .copy)
+            ToolShortcutManager.setKey("c", for: .copy)
+            defer { ToolShortcutManager.setKey(copyKey, for: .copy) }
+            view.keyDown(with: TestKeyEvent.keyDown(characters: "c", keyCode: TestKeyEvent.Code.c))
+            XCTAssertEqual(delegate.confirms, 1)
+        }
+    }
+
+    func testAutoTrimBypassesOptionShiftPresetsAndQuickCapture() async throws {
+        try autoreleasepool { try checkAutoTrimBypasses() }
+    }
+
+    func testPaddedSelectionCommitsBeforeAnimationAndCopyUsesFinalPixels() async throws {
+        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let (view, delegate) = try autoreleasepool { try makeTrimOverlay(scale: 2) }
+        let finalRect = trimContent.insetBy(dx: -4, dy: -4)
+        let animated = expectation(description: "final selection committed before presentation")
+        var stops = 0
+        view.usesExternalScreenshotPreview = true
+        view.startAutoTrimPresentation = { from, to, _, _ in
+            XCTAssertEqual(from, self.trimBox)
+            XCTAssertEqual(to, finalRect)
+            XCTAssertEqual(view.selectionRect, finalRect)
+            XCTAssertEqual(view.state, .selected)
+            animated.fulfill()
+        }
+        view.stopAutoTrimPresentation = { stops += 1 }
+        withDefaults(autoTrimDefaults.merging([SelectionAutoTrim.paddingKey: 8]) { _, padding in padding }) {
+            dragTrimBox(view)
+        }
+        await fulfillment(of: [animated], timeout: 5)
+
+        try autoreleasepool {
+            defer {
+                view.startAutoTrimPresentation = nil
+                view.stopAutoTrimPresentation = nil
+                view.reset()
+            }
+            XCTAssertTrue(view.isPresentingAutoTrim)
+            let copyKey = ToolShortcutManager.key(for: .copy)
+            ToolShortcutManager.setKey("c", for: .copy)
+            defer { ToolShortcutManager.setKey(copyKey, for: .copy) }
+            view.keyDown(with: TestKeyEvent.keyDown(characters: "c", keyCode: TestKeyEvent.Code.c))
+            XCTAssertEqual(delegate.confirms, 1)
+            XCTAssertEqual(stops, 1)
+            XCTAssertFalse(view.isPresentingAutoTrim)
+            let captured = try XCTUnwrap(view.captureSelectedRegion())
+            let bitmap = try XCTUnwrap(captured.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            XCTAssertEqual(bitmap.width, 184)
+            XCTAssertEqual(bitmap.height, 94)
+        }
+    }
+
+    private func checkAutoTrimBypasses() throws {
+        try withDefaults(autoTrimDefaults) {
+            let (view, _) = try makeTrimOverlay()
+            dragTrimBox(view, modifiers: .option)
+            XCTAssertEqual(view.state, .selected)
+            XCTAssertEqual(view.selectionRect, trimBox)
+
+            view.clearSelection()
+            dragTrimBox(view, modifiers: .shift)
+            XCTAssertEqual(view.state, .selected)
+            XCTAssertEqual(view.selectionRect.width, view.selectionRect.height)
+
+            view.clearSelection()
+            withDefaults(["preSelectionResolutionPresetKind": 2, "preSelectionResolutionPresetAspect": 2.0]) {
+                dragTrimBox(view)
+                XCTAssertEqual(view.state, .selected)
+                XCTAssertEqual(view.selectionRect.width, 2 * view.selectionRect.height)
+            }
+
+            let (quick, delegate) = try makeTrimOverlay()
+            quick.autoQuickSaveMode = true
+            dragTrimBox(quick)
+            XCTAssertEqual(delegate.quickSaveRequests, 1)
+            XCTAssertEqual(quick.selectionRect, trimBox)
+            view.reset()
+            quick.reset()
+        }
+    }
+
+    func testEscapeCancelsAutoTrimAndTheNextSelectionIsIndependent() async throws {
+        let (view, delegate) = try makeTrimOverlay()
+        let nextFinished = expectation(description: "the next selection finishes")
+        withDefaults(autoTrimDefaults) {
+            dragTrimBox(view)
+            XCTAssertEqual(view.state, .selecting)
+            view.keyDown(with: TestKeyEvent.keyDown(characters: "\u{1b}", keyCode: TestKeyEvent.Code.escape))
+            XCTAssertEqual(delegate.cancels, 1)
+            view.reset()
+            delegate.onFinishSelection = { rect in
+                XCTAssertEqual(rect, self.trimContent)
+                nextFinished.fulfill()
+            }
+            dragTrimBox(view)
+        }
+        await fulfillment(of: [nextFinished], timeout: 5)
+        XCTAssertEqual(view.selectionRect, trimContent)
     }
 
     // MARK: - While OCR runs
@@ -250,6 +449,8 @@ final class RecordingOverlayDelegate: OverlayViewDelegate {
     var cancels = 0
     var enterRecordingRequests = 0
     var scrollCaptureRects: [NSRect] = []
+    var onFinishSelection: ((NSRect) -> Void)?
+    var onDetach: (() -> Void)?
 
     func overlayViewDidRequestOCR() { ocrRequests += 1 }
     func overlayViewDidRequestQuickSave() { quickSaveRequests += 1 }
@@ -258,7 +459,7 @@ final class RecordingOverlayDelegate: OverlayViewDelegate {
     func overlayViewDidRequestEnterRecordingMode() { enterRecordingRequests += 1 }
     func overlayViewDidRequestScrollCapture(rect: NSRect) { scrollCaptureRects.append(rect) }
 
-    func overlayViewDidFinishSelection(_ rect: NSRect) {}
+    func overlayViewDidFinishSelection(_ rect: NSRect) { onFinishSelection?(rect) }
     func overlayViewSelectionDidChange(_ rect: NSRect) {}
     func overlayViewDidRequestSave() {}
     func overlayViewDidRequestSaveAs() {}
@@ -270,7 +471,7 @@ final class RecordingOverlayDelegate: OverlayViewDelegate {
     func overlayViewDidRequestRemoveBackground() {}
     func overlayViewDidRequestStartRecording(rect: NSRect) {}
     func overlayViewDidRequestStopRecording() {}
-    func overlayViewDidRequestDetach() {}
+    func overlayViewDidRequestDetach() { onDetach?() }
     func overlayViewDidRequestStopScrollCapture() {}
     func overlayViewDidRequestCancelScrollCapture() {}
     func overlayViewDidRequestToggleAutoScroll() {}

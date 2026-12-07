@@ -237,6 +237,9 @@
 "Launch at login" = "Iniciar en iniciar sessió";
 "Show snap alignment guides" = "Mostrar guies d'alineació";
 "Snap selection edges to image boundaries" = "Ajustar les vores de la selecció als límits de la imatge";
+"Auto-trim selection on mouse release" = "Retalla automàticament en deixar anar el botó del ratolí";
+"Auto-trim padding (px):" = "Marge després del retall automàtic (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Mantén premuda la tecla Option en deixar anar el botó del ratolí per conservar la selecció original.";
 "Capture mouse cursor in screenshot" = "Capturar el cursor del ratolí a la captura";
 "Double-click selection to copy" = "Doble clic a la selecció per copiar";
 "Hide capture instructions" = "Amagar les instruccions de captura";

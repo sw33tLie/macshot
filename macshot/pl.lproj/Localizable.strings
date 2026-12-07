@@ -240,6 +240,9 @@
 "Launch at login" = "Uruchamiaj przy logowaniu";
 "Show snap alignment guides" = "Pokaż linie wyrównywania";
 "Snap selection edges to image boundaries" = "Przyciągaj krawędzie zaznaczenia do granic obrazu";
+"Auto-trim selection on mouse release" = "Przycinaj zaznaczenie po zwolnieniu przycisku myszy";
+"Auto-trim padding (px):" = "Margines po automatycznym przycięciu (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Przytrzymaj klawisz Option podczas zwalniania przycisku myszy, aby zachować pierwotne zaznaczenie.";
 "Enhance browser and Electron element snapping" = "Ulepsz przyciąganie elementów przeglądarki i Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Buduje drzewo dostępności aplikacji docelowej w trybie Element. Wyłączaj, jeśli przeglądarka lub aplikacja Electron zwalnia lub ma problemy z wprowadzaniem.";
 "Capture mouse cursor in screenshot" = "Uwzględnij kursor myszy na zrzucie";

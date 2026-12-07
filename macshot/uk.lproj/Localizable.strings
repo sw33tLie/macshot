@@ -257,6 +257,9 @@
 "Launch at login" = "Запускати при вході в систему";
 "Show snap alignment guides" = "Показувати напрямні вирівнювання";
 "Snap selection edges to image boundaries" = "Прив'язувати краї виділення до меж зображення";
+"Auto-trim selection on mouse release" = "Автоматично обрізати виділення після відпускання кнопки миші";
+"Auto-trim padding (px):" = "Відступ після автоматичного обрізання (пкс):";
+"Hold Option when releasing the mouse to keep the original selection." = "Щоб зберегти початкове виділення, утримуйте клавішу Option, відпускаючи кнопку миші.";
 "Enhance browser and Electron element snapping" = "Покращення прилипання елементів у браузері та Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Будує дерево доступності цільової програми в режимі елементів. Вимкніть, якщо браузер або Electron-програма працює повільно або має проблеми з введенням.";
 "Capture mouse cursor in screenshot" = "Захоплювати курсор миші на знімку екрана";

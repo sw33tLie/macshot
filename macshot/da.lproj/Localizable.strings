@@ -248,6 +248,9 @@
 "Launch at login" = "Start ved login";
 "Show snap alignment guides" = "Vis fastg\U00F8relses-hj\U00E6lpelinjer";
 "Snap selection edges to image boundaries" = "Fastg\U00F8r markeringskanter til billedgr\U00E6nser";
+"Auto-trim selection on mouse release" = "Beskær markeringen automatisk, når museknappen slippes";
+"Auto-trim padding (px):" = "Margen efter automatisk beskæring (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Hold Option nede, mens du slipper museknappen, for at bevare den oprindelige markering.";
 "Enhance browser and Electron element snapping" = "Forbedr browser- og Electron-elementfangst";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Opbygger m\U00E5lappens tilg\U00E6ngelighedstr\U00E6 i Element-tilstand. Deaktiv\U00E9r dette, hvis en browser- eller Electron-app bliver langsom eller har input-problemer.";
 "Capture mouse cursor in screenshot" = "Inkluder musemark\U00F8r i sk\U00E6rmbillede";

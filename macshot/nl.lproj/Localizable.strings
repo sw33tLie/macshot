@@ -239,6 +239,9 @@
 "Launch at login" = "Open bij inloggen";
 "Show snap alignment guides" = "Uitlijnhulplijnen tonen";
 "Snap selection edges to image boundaries" = "Selectieranden uitlijnen op afbeeldingsgrenzen";
+"Auto-trim selection on mouse release" = "Selectie automatisch bijsnijden bij loslaten van de muisknop";
+"Auto-trim padding (px):" = "Marge na automatisch bijsnijden (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Houd de Option-toets ingedrukt bij het loslaten van de muisknop om de oorspronkelijke selectie te behouden.";
 "Enhance browser and Electron element snapping" = "Verbeter browser- en Electron-element-snap";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Bouwt de toegankelijkheidsboom van de doel-app op in Element-modus. Schakel dit uit als een browser of Electron-app traag wordt of invoerproblemen heeft.";
 "Capture mouse cursor in screenshot" = "Muiscursor vastleggen in schermafbeelding";

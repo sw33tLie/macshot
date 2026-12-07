@@ -251,6 +251,9 @@
 "Launch at login" = "Khởi chạy khi đăng nhập";
 "Show snap alignment guides" = "Hiển thị đường căn chỉnh bắt dính";
 "Snap selection edges to image boundaries" = "Bắt dính cạnh vùng chọn vào ranh giới ảnh";
+"Auto-trim selection on mouse release" = "Tự động cắt viền trống của vùng chọn khi thả nút chuột";
+"Auto-trim padding (px):" = "Lề giữ lại sau khi cắt tự động (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Giữ phím Option khi thả nút chuột để giữ nguyên vùng chọn.";
 "Enhance browser and Electron element snapping" = "Nâng cao bắt dính phần tử trình duyệt và Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Xây dựng cây khả năng truy cập của ứng dụng đích trong Chế độ phần tử. Tắt tính năng này nếu trình duyệt hoặc ứng dụng Electron trở nên chậm hoặc gặp sự cố nhập liệu.";
 "Capture mouse cursor in screenshot" = "Chụp con trỏ chuột trong ảnh";

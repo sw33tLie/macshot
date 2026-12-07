@@ -237,6 +237,9 @@
 "Launch at login" = "التشغيل عند تسجيل الدخول";
 "Show snap alignment guides" = "عرض خطوط المحاذاة";
 "Snap selection edges to image boundaries" = "محاذاة حواف التحديد إلى حدود الصورة";
+"Auto-trim selection on mouse release" = "اقتصاص الحواف الفارغة تلقائيًا عند إفلات زر الماوس";
+"Auto-trim padding (px):" = "الهامش بعد الاقتصاص التلقائي (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "اضغط مطولًا على مفتاح Option أثناء إفلات زر الماوس للإبقاء على التحديد الأصلي.";
 "Capture mouse cursor in screenshot" = "التقاط مؤشر الفأرة في لقطة الشاشة";
 "Double-click selection to copy" = "النقر المزدوج على التحديد للنسخ";
 "Hide capture instructions" = "إخفاء تعليمات الالتقاط";

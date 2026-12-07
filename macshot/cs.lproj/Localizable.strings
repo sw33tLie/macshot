@@ -257,6 +257,9 @@
 "Launch at login" = "Spustit při přihlášení";
 "Show snap alignment guides" = "Zobrazit vodítka zarovnání";
 "Snap selection edges to image boundaries" = "Přichytit okraje výběru k hranicím obrázku";
+"Auto-trim selection on mouse release" = "Automaticky oříznout výběr po uvolnění tlačítka myši";
+"Auto-trim padding (px):" = "Okraj po automatickém oříznutí (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Chcete-li zachovat původní výběr, podržte klávesu Option při uvolnění tlačítka myši.";
 "Enhance browser and Electron element snapping" = "Zlepšit přichycování prvků v prohlížeči a Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Sestavuje strom usnadnění cílové aplikace v režimu prvků. Zakažte, pokud se prohlížeč nebo Electron aplikace stane pomalým nebo má problémy s vstupem.";
 "Capture mouse cursor in screenshot" = "Zachytit kurzor myši na snímku";

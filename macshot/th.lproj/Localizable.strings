@@ -251,6 +251,9 @@
 "Launch at login" = "เปิดเมื่อเข้าสู่ระบบ";
 "Show snap alignment guides" = "แสดงเส้นจัดแนว";
 "Snap selection edges to image boundaries" = "ดูดขอบพื้นที่เลือกเข้ากับขอบเขตของภาพ";
+"Auto-trim selection on mouse release" = "ตัดขอบว่างของพื้นที่เลือกโดยอัตโนมัติเมื่อปล่อยปุ่มเมาส์";
+"Auto-trim padding (px):" = "ระยะขอบหลังตัดอัตโนมัติ (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "กดปุ่ม Option ค้างไว้ขณะปล่อยปุ่มเมาส์เพื่อเก็บพื้นที่เลือกเดิมไว้";
 "Enhance browser and Electron element snapping" = "เพิ่มการจับองค์ประกอบของเบราว์เซอร์และ Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "สร้าง accessibility tree ของแอปเป้าหมายในโหมดองค์ประกอบ ปิดการใช้งานนี้หากเบราว์เซอร์หรือแอป Electron ทำงานช้ากว่าปกติหรือมีปัญหาในการรับข้อมูล";
 "Capture mouse cursor in screenshot" = "จับภาพเคอร์เซอร์เมาส์ในภาพหน้าจอ";

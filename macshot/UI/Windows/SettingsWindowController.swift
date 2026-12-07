@@ -90,6 +90,8 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var historySizeStepper: NSStepper!
     private var snapGuidesCheckbox: NSButton!
     private var boundarySnapCheckbox: NSButton!
+    private var autoTrimSelectionCheckbox: NSButton!
+    private var autoTrimPaddingField: NSTextField!
     private var browserElementSnapCheckbox: NSButton!
     private var captureCursorCheckbox: NSButton!
     private var doubleClickToCopyCheckbox: NSButton!
@@ -822,6 +824,10 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         thumbnailCheckbox = NSButton(checkboxWithTitle: L("Show floating thumbnail after capture"), target: self, action: #selector(thumbnailChanged(_:)))
         snapGuidesCheckbox = NSButton(checkboxWithTitle: L("Show snap alignment guides"), target: self, action: #selector(snapGuidesChanged(_:)))
         boundarySnapCheckbox = NSButton(checkboxWithTitle: L("Snap selection edges to image boundaries"), target: self, action: #selector(boundarySnapChanged(_:)))
+        autoTrimSelectionCheckbox = NSButton(
+            checkboxWithTitle: L("Auto-trim selection on mouse release"),
+            target: self, action: #selector(autoTrimSelectionChanged(_:)))
+        autoTrimSelectionCheckbox.toolTip = L("Hold Option when releasing the mouse to keep the original selection.")
         browserElementSnapCheckbox = NSButton(
             checkboxWithTitle: L("Enhance browser and Electron element snapping"),
             target: self,
@@ -940,6 +946,16 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         stack.addArrangedSubview(indented(snapGuidesCheckbox))
         stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
         stack.addArrangedSubview(indented(boundarySnapCheckbox))
+        stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
+        stack.addArrangedSubview(indented(autoTrimSelectionCheckbox))
+        stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
+        autoTrimPaddingField = NSTextField()
+        autoTrimPaddingField.alignment = .right
+        autoTrimPaddingField.delegate = self
+        autoTrimPaddingField.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        let paddingLabel = L("Auto-trim padding (px):")
+        autoTrimPaddingField.setAccessibilityLabel(paddingLabel)
+        stack.addArrangedSubview(indented(labeledRow(paddingLabel, controls: [autoTrimPaddingField])))
         stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
 
         stack.addArrangedSubview(indented(browserElementSnapCheckbox))
@@ -2816,6 +2832,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         snapGuidesCheckbox.state = snapGuides ? .on : .off
         let boundarySnap = UserDefaults.standard.object(forKey: "boundarySnapEnabled") as? Bool ?? true
         boundarySnapCheckbox.state = boundarySnap ? .on : .off
+        autoTrimSelectionCheckbox.state = UserDefaults.standard.bool(forKey: SelectionAutoTrim.enabledKey) ? .on : .off
+        autoTrimPaddingField.integerValue = max(0, UserDefaults.standard.integer(forKey: SelectionAutoTrim.paddingKey))
+        autoTrimPaddingField.isEnabled = autoTrimSelectionCheckbox.state == .on
         let browserElementSnap = UserDefaults.standard.object(
             forKey: OverlayView.browserElementSnapEnabledKey) as? Bool ?? true
         browserElementSnapCheckbox.state = browserElementSnap ? .on : .off
@@ -3459,6 +3478,12 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     @objc private func boundarySnapChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "boundarySnapEnabled")
     }
+
+    @objc private func autoTrimSelectionChanged(_ sender: NSButton) {
+        UserDefaults.standard.set(sender.state == .on, forKey: SelectionAutoTrim.enabledKey)
+        autoTrimPaddingField.isEnabled = sender.state == .on
+    }
+
     @objc private func browserElementSnapChanged(_ sender: NSButton) {
         UserDefaults.standard.set(
             sender.state == .on,
@@ -3766,7 +3791,12 @@ extension SettingsWindowController: NSTextFieldDelegate {
         // the user never ends up with a blank template saved.
         guard let field = obj.object as? NSTextField else { return }
         let trimmed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if field === filenameTemplateField, trimmed.isEmpty {
+        if field === autoTrimPaddingField {
+            if let pixels = Int(trimmed), pixels >= 0 {
+                UserDefaults.standard.set(pixels, forKey: SelectionAutoTrim.paddingKey)
+            }
+            field.integerValue = max(0, UserDefaults.standard.integer(forKey: SelectionAutoTrim.paddingKey))
+        } else if field === filenameTemplateField, trimmed.isEmpty {
             field.stringValue = FilenameFormatter.defaultTemplate
             UserDefaults.standard.set(FilenameFormatter.defaultTemplate, forKey: FilenameFormatter.userDefaultsKey)
             updateFilenamePreview()

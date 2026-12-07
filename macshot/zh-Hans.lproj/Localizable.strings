@@ -234,6 +234,9 @@
 "Launch at login" = "登录时启动";
 "Show snap alignment guides" = "显示对齐辅助线";
 "Snap selection edges to image boundaries" = "将选区边缘吸附到图像边界";
+"Auto-trim selection on mouse release" = "松开鼠标时自动贴边";
+"Auto-trim padding (px):" = "自动裁边留白（px）：";
+"Hold Option when releasing the mouse to keep the original selection." = "松开鼠标时按住 Option 可保留原选区。";
 "Enhance browser and Electron element snapping" = "增强浏览器和 Electron 元素吸附";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "在元素模式下构建目标应用的辅助功能树。如果浏览器或 Electron 应用变慢或出现输入问题，请关闭此选项。";
 "Capture mouse cursor in screenshot" = "在截图中捕获鼠标指针";
