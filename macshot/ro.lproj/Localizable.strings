@@ -453,6 +453,8 @@
 "%@ • Recording saved" = "%@ • Înregistrare salvată";
 "Recording failed: %@" = "Înregistrarea a eșuat: %@";
 "Copy Path" = "Copiază calea";
+"Mark saved images as screenshots" = "Marchează imaginile salvate drept capturi de ecran";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Adaugă aceleași metadate pe care macOS le dă propriilor capturi de ecran, astfel încât Spotlight și instrumentele de capturi să recunoască fișierele.";
 "Path copied!" = "Cale copiată!";
 
 /* Video Editor */

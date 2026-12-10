@@ -461,6 +461,8 @@
 "%@ • Recording saved" = "%@ • रिकॉर्डिंग सहेजी गई";
 "Recording failed: %@" = "रिकॉर्डिंग विफल: %@";
 "Copy Path" = "पथ कॉपी करें";
+"Mark saved images as screenshots" = "सहेजी गई इमेज को स्क्रीनशॉट के रूप में चिह्नित करें";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "वही मेटाडेटा जोड़ता है जो macOS अपने स्क्रीनशॉट को देता है, ताकि Spotlight और स्क्रीनशॉट टूल फ़ाइलों को पहचान सकें।";
 "Path copied!" = "पथ कॉपी किया गया!";
 
 /* Video Editor */

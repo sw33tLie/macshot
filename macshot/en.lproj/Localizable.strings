@@ -448,6 +448,8 @@
 "Recording saved" = "Recording saved";
 "%@ • Recording saved" = "%@ • Recording saved";
 "Copy Path" = "Copy Path";
+"Mark saved images as screenshots" = "Mark saved images as screenshots";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files.";
 "Path copied!" = "Path copied!";
 
 /* Video Editor */

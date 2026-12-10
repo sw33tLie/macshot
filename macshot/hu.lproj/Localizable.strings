@@ -461,6 +461,8 @@
 "%@ • Recording saved" = "%@ • Felvétel mentve";
 "Recording failed: %@" = "Felvétel sikertelen: %@";
 "Copy Path" = "Útvonal másolása";
+"Mark saved images as screenshots" = "Mentett képek megjelölése képernyőképként";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Ugyanazokat a metaadatokat adja hozzá, amelyeket a macOS a saját képernyőképeinek ad, így a Spotlight és a képernyőkép-eszközök felismerik a fájlokat.";
 "Path copied!" = "Útvonal másolva!";
 
 /* Video Editor */

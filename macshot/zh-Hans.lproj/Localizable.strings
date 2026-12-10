@@ -447,6 +447,8 @@
 "%@ • Recording saved" = "%@ · 录制已保存";
 "Recording failed: %@" = "录制失败: %@";
 "Copy Path" = "拷贝路径";
+"Mark saved images as screenshots" = "将保存的图像标记为截屏";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "添加与 macOS 自带截屏相同的元数据，让 Spotlight 和截屏工具能识别这些文件。";
 "Path copied!" = "路径已拷贝！";
 
 /* Video Editor */

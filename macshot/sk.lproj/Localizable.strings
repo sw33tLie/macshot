@@ -461,6 +461,8 @@
 "%@ • Recording saved" = "%@ • Nahrávka uložená";
 "Recording failed: %@" = "Nahrávka zlyhala: %@";
 "Copy Path" = "Kopírovať cestu";
+"Mark saved images as screenshots" = "Označovať uložené obrázky ako snímky obrazovky";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Pridá rovnaké metadáta, aké macOS dáva vlastným snímkam obrazovky, aby súbory rozpoznal Spotlight aj nástroje na snímky obrazovky.";
 "Path copied!" = "Cesta skopírovaná!";
 
 /* Video Editor */

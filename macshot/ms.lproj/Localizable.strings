@@ -458,6 +458,8 @@
 "%@ • Recording saved" = "%@ • Rakaman disimpan";
 "Recording failed: %@" = "Rakaman gagal: %@";
 "Copy Path" = "Salin Laluan";
+"Mark saved images as screenshots" = "Tandakan imej yang disimpan sebagai tangkapan skrin";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Menambah metadata yang sama seperti yang diberikan macOS kepada tangkapan skrinnya sendiri, supaya Spotlight dan alat tangkapan skrin mengenali fail tersebut.";
 "Path copied!" = "Laluan disalin!";
 
 /* Video Editor */

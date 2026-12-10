@@ -453,6 +453,8 @@
 "%@ • Recording saved" = "%@ • ההקלטה נשמרה";
 "Recording failed: %@" = "ההקלטה נכשלה: %@";
 "Copy Path" = "העתק נתיב";
+"Mark saved images as screenshots" = "סימון תמונות שנשמרו כצילומי מסך";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "מוסיף את אותם מטא-נתונים ש-macOS נותן לצילומי המסך שלו, כדי ש-Spotlight וכלי צילום מסך יזהו את הקבצים.";
 "Path copied!" = "הנתיב הועתק!";
 
 /* Video Editor */

@@ -453,6 +453,8 @@
 "%@ • Recording saved" = "%@ • تم حفظ التسجيل";
 "Recording failed: %@" = "فشل التسجيل: %@";
 "Copy Path" = "نسخ المسار";
+"Mark saved images as screenshots" = "وسم الصور المحفوظة كلقطات شاشة";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "يضيف نفس البيانات الوصفية التي يمنحها macOS للقطات الشاشة الخاصة به، لكي يتعرّف Spotlight وأدوات لقطات الشاشة على الملفات.";
 "Path copied!" = "تم نسخ المسار!";
 
 /* Video Editor */

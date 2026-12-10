@@ -461,6 +461,8 @@
 "%@ • Recording saved" = "%@ • Снимак сачуван";
 "Recording failed: %@" = "Снимање неуспешно: %@";
 "Copy Path" = "Копирај путању";
+"Mark saved images as screenshots" = "Означи сачуване слике као снимке екрана";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Додаје исте метаподатке које macOS даје својим снимцима екрана, како би Spotlight и алатке за снимке екрана препознале датотеке.";
 "Path copied!" = "Путања копирана!";
 
 /* Video Editor */
