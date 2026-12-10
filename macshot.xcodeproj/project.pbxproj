@@ -498,7 +498,7 @@
 				CODE_SIGN_ENTITLEMENTS = macshot/macshot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3.5.2;
+				CURRENT_PROJECT_VERSION = 121;
 				DEVELOPMENT_TEAM = ZPSG2DNYFC;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -510,7 +510,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 3.5.2;
+				MARKETING_VERSION = 4.5.0-beta.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-weak_framework",
@@ -536,7 +536,7 @@
 				CODE_SIGN_ENTITLEMENTS = macshot/macshot.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3.5.2;
+				CURRENT_PROJECT_VERSION = 121;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -548,7 +548,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 3.5.2;
+				MARKETING_VERSION = 4.5.0-beta.2;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-weak_framework",
@@ -639,14 +639,14 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3.5.2;
+				CURRENT_PROJECT_VERSION = 121;
 				DEVELOPMENT_TEAM = ZPSG2DNYFC;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = macshotOCRService/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "macshot Text Recognition";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				MARKETING_VERSION = 3.5.2;
+				MARKETING_VERSION = 4.5.0-beta.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(MACSHOT_BUNDLE_ID).ocr";
 				PRODUCT_NAME = macshotOCR;
 				SKIP_INSTALL = YES;
@@ -661,14 +661,14 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3.5.2;
+				CURRENT_PROJECT_VERSION = 121;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = macshotOCRService/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "macshot Text Recognition";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				MARKETING_VERSION = 3.5.2;
+				MARKETING_VERSION = 4.5.0-beta.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(MACSHOT_BUNDLE_ID).ocr";
 				PRODUCT_NAME = macshotOCR;
 				SKIP_INSTALL = YES;
