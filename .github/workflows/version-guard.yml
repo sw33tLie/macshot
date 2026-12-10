@@ -1,0 +1,32 @@
+name: Version guard
+
+# Fails when MARKETING_VERSION in project.pbxproj drifts from the latest tag,
+# so local builds never embed a stale version that makes Sparkle offer a
+# downgrade (see #563).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  version-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: pbxproj version matches latest tag
+        run: |
+          set -euo pipefail
+          latest="$(git tag --sort=-v:refname | head -1)"
+          expected="${latest#v}"
+          actual="$(sed -n 's/^[[:space:]]*MARKETING_VERSION = \(.*\);$/\1/p' macshot.xcodeproj/project.pbxproj | head -1)"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error title=Stale MARKETING_VERSION::project.pbxproj has MARKETING_VERSION=$actual but the latest tag is $latest. Bump MARKETING_VERSION (and CURRENT_PROJECT_VERSION) in macshot.xcodeproj/project.pbxproj to match."
+            exit 1
+          fi
+          echo "OK: MARKETING_VERSION=$actual matches latest tag $latest"
