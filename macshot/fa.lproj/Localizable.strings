@@ -453,6 +453,8 @@
 "%@ • Recording saved" = "%@ • ضبط ویدیو ذخیره شد";
 "Recording failed: %@" = "ضبط ویدیو ناموفق: %@";
 "Copy Path" = "کپی مسیر";
+"Mark saved images as screenshots" = "علامت‌گذاری تصاویر ذخیره‌شده به‌عنوان اسکرین‌شات";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "همان فراداده‌ای را که macOS به اسکرین‌شات‌های خودش می‌دهد اضافه می‌کند تا Spotlight و ابزارهای اسکرین‌شات فایل‌ها را بشناسند.";
 "Path copied!" = "مسیر کپی شد!";
 
 /* Video Editor */

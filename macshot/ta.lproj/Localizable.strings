@@ -461,6 +461,8 @@
 "%@ • Recording saved" = "%@ • பதிவு சேமிக்கப்பட்டது";
 "Recording failed: %@" = "பதிவு தோல்வி: %@";
 "Copy Path" = "பாதையை நகலெடு";
+"Mark saved images as screenshots" = "சேமித்த படங்களைத் திரைப்பிடிப்புகளாகக் குறி";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "macOS தனது திரைப்பிடிப்புகளுக்கு வழங்கும் அதே மெட்டாடேட்டாவைச் சேர்க்கிறது, இதனால் Spotlight மற்றும் திரைப்பிடிப்புக் கருவிகள் கோப்புகளை அடையாளம் காணும்.";
 "Path copied!" = "பாதை நகலெடுக்கப்பட்டது!";
 
 /* Video Editor */

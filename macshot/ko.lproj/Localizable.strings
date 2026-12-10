@@ -447,6 +447,8 @@
 "%@ • Recording saved" = "%@ · 녹화 저장됨";
 "Recording failed: %@" = "녹화 실패: %@";
 "Copy Path" = "경로 복사";
+"Mark saved images as screenshots" = "저장된 이미지를 스크린샷으로 표시";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "macOS가 자체 스크린샷에 부여하는 것과 같은 메타데이터를 추가해 Spotlight와 스크린샷 도구가 파일을 인식하게 합니다.";
 "Path copied!" = "경로가 복사되었습니다!";
 
 /* Video Editor */

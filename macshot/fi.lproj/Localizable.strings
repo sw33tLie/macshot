@@ -456,6 +456,8 @@
 "%@ • Recording saved" = "%@ • Nauhoitus tallennettu";
 "Recording failed: %@" = "Nauhoitus epäonnistui: %@";
 "Copy Path" = "Kopioi polku";
+"Mark saved images as screenshots" = "Merkitse tallennetut kuvat kuvakaappauksiksi";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Lisää samat metatiedot, jotka macOS antaa omille kuvakaappauksilleen, jotta Spotlight ja kuvakaappaustyökalut tunnistavat tiedostot.";
 "Path copied!" = "Polku kopioitu!";
 
 /* Video Editor */

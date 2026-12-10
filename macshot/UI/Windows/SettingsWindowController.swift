@@ -57,6 +57,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var savePathField: NSTextField!
     private var saveActionPopup: NSPopUpButton!
     private var copyPathAfterSaveCheckbox: NSButton!
+    private var markAsScreenshotCheckbox: NSButton!
     private var ocrActionPopup: NSPopUpButton!
     private var pinPlacementPopup: NSPopUpButton!
     private var copySoundCheckbox: NSButton!
@@ -996,6 +997,15 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
             action: #selector(copyPathAfterSaveChanged(_:))
         )
         stack.addArrangedSubview(indented(copyPathAfterSaveCheckbox))
+        stack.setCustomSpacing(8, after: stack.arrangedSubviews.last!)
+
+        markAsScreenshotCheckbox = NSButton(
+            checkboxWithTitle: L("Mark saved images as screenshots"),
+            target: self,
+            action: #selector(markAsScreenshotChanged(_:))
+        )
+        markAsScreenshotCheckbox.toolTip = L("Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files.")
+        stack.addArrangedSubview(indented(markAsScreenshotCheckbox))
         stack.setCustomSpacing(8, after: stack.arrangedSubviews.last!)
 
         // Filename template
@@ -2754,6 +2764,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         savePathField.stringValue = SaveDirectoryAccess.displayPath
         selectSaveAction(SaveActionPreference.current)
         copyPathAfterSaveCheckbox.state = ImageSaveService.copyPathAfterSave ? .on : .off
+        markAsScreenshotCheckbox.state = ScreenCaptureMetadata.isEnabled ? .on : .off
 
         // Migrate legacy bool to new int setting
         if UserDefaults.standard.object(forKey: "ocrAction") == nil {
@@ -2985,6 +2996,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     }
     @objc private func copyPathAfterSaveChanged(_ sender: NSButton) {
         ImageSaveService.copyPathAfterSave = sender.state == .on
+    }
+    @objc private func markAsScreenshotChanged(_ sender: NSButton) {
+        ScreenCaptureMetadata.isEnabled = sender.state == .on
     }
     @objc private func copySoundChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "playCopySound")

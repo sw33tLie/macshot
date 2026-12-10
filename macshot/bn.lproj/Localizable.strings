@@ -460,6 +460,8 @@
 "%@ • Recording saved" = "%@ • রেকর্ডিং সংরক্ষিত";
 "Recording failed: %@" = "রেকর্ডিং ব্যর্থ: %@";
 "Copy Path" = "পাথ কপি";
+"Mark saved images as screenshots" = "সংরক্ষিত ছবিগুলোকে স্ক্রিনশট হিসেবে চিহ্নিত করুন";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "macOS নিজের স্ক্রিনশটগুলোকে যে মেটাডেটা দেয় সেটিই যোগ করে, যাতে Spotlight ও স্ক্রিনশট টুলগুলো ফাইলগুলো চিনতে পারে।";
 "Path copied!" = "পাথ কপি হয়েছে!";
 
 /* Video Editor */

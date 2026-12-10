@@ -458,6 +458,8 @@
 "%@ • Recording saved" = "%@ • บันทึกการอัดแล้ว";
 "Recording failed: %@" = "การอัดล้มเหลว: %@";
 "Copy Path" = "คัดลอกเส้นทาง";
+"Mark saved images as screenshots" = "ทำเครื่องหมายภาพที่บันทึกว่าเป็นภาพหน้าจอ";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "เพิ่มข้อมูลเมตาเดียวกับที่ macOS ใส่ให้ภาพหน้าจอของตัวเอง เพื่อให้ Spotlight และเครื่องมือจัดการภาพหน้าจอรู้จักไฟล์";
 "Path copied!" = "คัดลอกเส้นทางแล้ว!";
 
 /* Video Editor */

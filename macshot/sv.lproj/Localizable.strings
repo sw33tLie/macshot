@@ -456,6 +456,8 @@
 "%@ \U2022 Recording saved" = "%@ \U2022 Inspelning sparad";
 "Recording failed: %@" = "Inspelningen misslyckades: %@";
 "Copy Path" = "Kopiera s\U00F6kv\U00E4g";
+"Mark saved images as screenshots" = "Markera sparade bilder som skärmavbilder";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Lägger till samma metadata som macOS ger sina egna skärmavbilder, så att Spotlight och skärmavbildsverktyg känner igen filerna.";
 "Path copied!" = "S\U00F6kv\U00E4g kopierad!";
 
 /* Video Editor */

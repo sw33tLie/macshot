@@ -2206,6 +2206,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                 // Ensure batch writes don't collide when the template lacks {index}.
                 let template = rawTemplate.contains("{index}") ? rawTemplate : "\(rawTemplate)-{index}"
                 let batchDate = Date()
+                let markAsScreenshot = ScreenCaptureMetadata.isEnabled
 
                 DispatchQueue.global(qos: .userInitiated).async {
                     for (i, image) in images.enumerated() {
@@ -2213,7 +2214,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                         let base = FilenameFormatter.format(template: template, index: i + 1, date: batchDate)
                         let filename = "\(base).\(ImageEncoder.fileExtension)"
                         let fileURL = dirURL.appendingPathComponent(filename)
-                        try? data.write(to: fileURL)
+                        // Staged so the file appears already marked as a screenshot.
+                        guard let transaction = try? AtomicMediaSave(destinationURL: fileURL),
+                              (try? data.write(to: transaction.stagingURL)) != nil else { continue }
+                        if markAsScreenshot { ScreenCaptureMetadata.mark(transaction.stagingURL) }
+                        try? transaction.commit()
                     }
                     DispatchQueue.main.async {
                         guard let self else { return }

@@ -456,6 +456,8 @@
 "%@ \U2022 Recording saved" = "%@ \U2022 Opptak lagret";
 "Recording failed: %@" = "Opptaket mislyktes: %@";
 "Copy Path" = "Kopier sti";
+"Mark saved images as screenshots" = "Merk lagrede bilder som skjermbilder";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Legger til de samme metadataene som macOS gir sine egne skjermbilder, slik at Spotlight og skjermbildeverktøy gjenkjenner filene.";
 "Path copied!" = "Sti kopiert!";
 
 /* Video Editor */

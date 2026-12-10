@@ -448,6 +448,8 @@
 "%@ • Recording saved" = "%@ • Grabación guardada";
 "Recording failed: %@" = "Error al grabar: %@";
 "Copy Path" = "Copiar ruta";
+"Mark saved images as screenshots" = "Marcar las imágenes guardadas como capturas de pantalla";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Añade los mismos metadatos que macOS da a sus propias capturas de pantalla, para que Spotlight y las herramientas de capturas reconozcan los archivos.";
 "Path copied!" = "¡Ruta copiada!";
 
 /* Video Editor */

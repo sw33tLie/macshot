@@ -461,6 +461,8 @@
 "%@ • Recording saved" = "%@ • Запис збережено";
 "Recording failed: %@" = "Помилка запису: %@";
 "Copy Path" = "Копіювати шлях";
+"Mark saved images as screenshots" = "Позначати збережені зображення як знімки екрана";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Додає ті самі метадані, які macOS дає власним знімкам екрана, щоб Spotlight і програми для знімків екрана розпізнавали файли.";
 "Path copied!" = "Шлях скопійовано!";
 
 /* Video Editor */

@@ -447,6 +447,8 @@
 "%@ • Recording saved" = "%@ • Opname opgeslagen";
 "Recording failed: %@" = "Opname mislukt: %@";
 "Copy Path" = "Kopieer pad";
+"Mark saved images as screenshots" = "Bewaarde afbeeldingen markeren als schermafbeeldingen";
+"Adds the same metadata macOS gives its own screenshots, so Spotlight and screenshot tools recognize the files." = "Voegt dezelfde metadata toe die macOS aan zijn eigen schermafbeeldingen geeft, zodat Spotlight en schermafbeeldingstools de bestanden herkennen.";
 "Path copied!" = "Pad gekopieerd!";
 
 /* Video Editor */
