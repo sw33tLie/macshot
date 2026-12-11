@@ -20,6 +20,7 @@ private final class ScreenshotOverlayRootView: NSView {
     private let previewLayer = CALayer()
     private let horizontalAlignmentGuide = CALayer()
     private let verticalAlignmentGuide = CALayer()
+    private var crosshairStyle: CaptureCrosshairStyle?
     private var alignmentGuidePoint: NSPoint?
     private var autoTrimLayers: [CAShapeLayer] = []
     private var autoTrimBounds: NSRect?
@@ -85,16 +86,26 @@ private final class ScreenshotOverlayRootView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         finishAutoTrimPresentation()
+        crosshairStyle = nil
         updateCaptureAlignmentGuides(nil)
         previewLayer.contents = nil
         overlayView.usesExternalScreenshotPreview = false
         CATransaction.commit()
     }
 
+    func prepareCaptureAlignmentGuides() {
+        let style = CaptureCrosshairStyle()
+        crosshairStyle = style.isEnabled ? style : nil
+        let color = style.resolvedColor.cgColor
+        horizontalAlignmentGuide.backgroundColor = color
+        verticalAlignmentGuide.backgroundColor = color
+    }
+
     func updateCaptureAlignmentGuides(_ point: NSPoint?) {
-        guard let point, let window,
-              let frames = Self.alignmentGuideFrames(in: convertToBacking(bounds),
-                                                     at: convertToBacking(convert(point, from: overlayView))) else {
+        guard let point, let window, let crosshairStyle,
+              let frames = crosshairStyle.frames(in: convertToBacking(bounds),
+                                                 at: convertToBacking(convert(point, from: overlayView)),
+                                                 backingScale: window.backingScaleFactor) else {
             alignmentGuidePoint = nil
             if !horizontalAlignmentGuide.isHidden {
                 horizontalAlignmentGuide.isHidden = true
@@ -113,30 +124,9 @@ private final class ScreenshotOverlayRootView: NSView {
             verticalAlignmentGuide.contentsScale = window.backingScaleFactor
         }
         if horizontalAlignmentGuide.isHidden {
-            let color = ToolbarLayout.accentColor.cgColor
-            horizontalAlignmentGuide.backgroundColor = color
-            verticalAlignmentGuide.backgroundColor = color
             horizontalAlignmentGuide.isHidden = false
             verticalAlignmentGuide.isHidden = false
         }
-    }
-
-    private static func alignmentGuideFrames(
-        in bounds: NSRect, at point: NSPoint
-    ) -> (horizontal: NSRect, vertical: NSRect)? {
-        guard bounds.contains(point) else { return nil }
-        // Use whole backing pixels, including at Retina scale and fractional view origins.
-        let xMin = bounds.minX.rounded(.up)
-        let yMin = bounds.minY.rounded(.up)
-        let xMax = bounds.maxX.rounded(.down)
-        let yMax = bounds.maxY.rounded(.down)
-        guard xMax > xMin, yMax > yMin else { return nil }
-        let x = min(max(point.x.rounded(.down), xMin), xMax - 1)
-        let y = min(max(point.y.rounded(.down), yMin), yMax - 1)
-        return (
-            NSRect(x: xMin, y: y, width: xMax - xMin, height: 1),
-            NSRect(x: x, y: yMin, width: 1, height: yMax - yMin)
-        )
     }
 
     func startAutoTrimPresentation(
@@ -238,9 +228,11 @@ private final class ScreenshotOverlayRootView: NSView {
 
 @MainActor
 protocol OverlayWindowControllerDelegate: AnyObject {
+    var captureSessionHasAnnotations: Bool { get }
     func overlayDidCancel(_ controller: OverlayWindowController)
     func overlayDidConfirm(_ controller: OverlayWindowController, capturedImage: NSImage?, annotationData: CaptureAnnotationData?)
     func overlayDidRequestPin(_ controller: OverlayWindowController, image: NSImage, annotationData: CaptureAnnotationData?, source: PinSource?)
+    func overlayDidStartOCR(_ controller: OverlayWindowController)
     func overlayDidRequestOCR(_ controller: OverlayWindowController, result: OCRScanResult, image: NSImage?)
     func overlayDidRequestUpload(_ controller: OverlayWindowController, image: NSImage, annotationData: CaptureAnnotationData?)
     func overlayDidRequestStartRecording(
@@ -263,6 +255,8 @@ protocol OverlayWindowControllerDelegate: AnyObject {
 }
 
 extension OverlayWindowControllerDelegate {
+    var captureSessionHasAnnotations: Bool { false }
+    func overlayDidStartOCR(_ controller: OverlayWindowController) {}
     func overlayDidRequestRestoreLastSelection(_ controller: OverlayWindowController) {}
     func overlayDidRequestCopyScrollCapture(_ controller: OverlayWindowController) {
         overlayDidRequestStopScrollCapture(controller)
@@ -312,9 +306,7 @@ class OverlayWindowController {
     private var overlayWindow: OverlayWindow?
     private var shareDelegate: SharePickerDelegate?
     private var shareDismissTime: Date = .distantPast
-    /// Bumped by dismiss() and tearDown(). A pooled controller serves many
-    /// capture sessions, so async work (OCR) only acts if the session that
-    /// started it is still live.
+    /// Invalidates outstanding OCR results when recognition or its capture ends.
     private var sessionGeneration = 0
     /// Text + QR recognition for the OCR action. Calls back on any queue.
     var recognizeTextAndQRCodes: (CGImage, @escaping (OCRScanResult) -> Void) -> Void = { cgImage, completion in
@@ -327,6 +319,7 @@ class OverlayWindowController {
     }
     private(set) var screen: NSScreen = NSScreen.main ?? NSScreen.screens.first ?? NSScreen()
     var screenshotImage: NSImage? { overlayView?.screenshotImage }
+    var hasAnnotationWork: Bool { overlayView?.hasAnnotationWork == true }
     var selectionRect: NSRect { overlayView?.selectionRect ?? .zero }
     var remoteSelectionRect: NSRect { overlayView?.remoteSelectionRect ?? .zero }
 
@@ -385,6 +378,7 @@ class OverlayWindowController {
         view.frame = NSRect(origin: .zero, size: screen.frame.size)
         view.autoresizingMask = [.width, .height]
         view.overlayDelegate = self
+        view.sessionHasAnnotationWork = { [weak self] in self?.overlayDelegate?.captureSessionHasAnnotations == true }
         view.timingMark = timingMark
 
         let rootView = ScreenshotOverlayRootView(
@@ -432,6 +426,7 @@ class OverlayWindowController {
     func showOverlay() {
         guard let window = overlayWindow else { return }
         timingMark?("showOverlay begin appActive=\(NSApp.isActive)")
+        rootView?.prepareCaptureAlignmentGuides()
         // A real capture is being presented — enable mouse interaction.
         // (Idle/warmed panels are click-through; see setupWindow.)
         window.ignoresMouseEvents = false
@@ -535,9 +530,8 @@ class OverlayWindowController {
         overlayView?.autoEnterRecordingMode = true
     }
 
-    /// Set flag so overlay triggers OCR immediately after user makes a selection.
-    func setAutoOCRMode() {
-        overlayView?.autoOCRMode = true
+    func setAutoOCRMode(_ enabled: Bool) {
+        overlayView?.autoOCRMode = enabled
     }
 
     /// Set flag so overlay runs OCR + translate + in-place overlay immediately
@@ -877,11 +871,12 @@ extension OverlayWindowController: OverlayViewDelegate {
     }
 
     func overlayViewDidRequestOCR() {
-        guard let image = captureRegion() else { return }
+        guard let view = overlayView, !view.isRecognizingText, let image = captureRegion() else { return }
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return
         }
-        overlayView?.isRecognizingText = true
+        view.isRecognizingText = true
+        overlayDelegate?.overlayDidStartOCR(self)
         let generation = sessionGeneration
 
         recognizeTextAndQRCodes(cgImage) { [weak self] result in
@@ -894,6 +889,13 @@ extension OverlayWindowController: OverlayViewDelegate {
                 self.overlayDelegate?.overlayDidRequestOCR(self, result: result, image: image)
             }
         }
+    }
+
+    func overlayViewDidRequestCancelOCR() {
+        guard let view = overlayView, view.isRecognizingText else { return }
+        sessionGeneration &+= 1
+        view.isRecognizingText = false
+        view.showToolbars = true
     }
 
     func overlayViewDidRequestUpload() {

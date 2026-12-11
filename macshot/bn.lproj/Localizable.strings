@@ -190,6 +190,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "উইন্ডোতে ক্লিক করুন  ·  কাস্টম এলাকার জন্য টানুন  ·  পূর্ণ স্ক্রিনের জন্য F";
+"Click a window  ·  Drag for custom area" = "উইন্ডোতে ক্লিক করুন  ·  কাস্টম এলাকার জন্য টানুন";
 "Drag to select  ·  Click for full screen" = "নির্বাচন করতে টানুন  ·  পূর্ণ স্ক্রিনের জন্য ক্লিক করুন";
 "Release to annotate and edit" = "টীকা ও সম্পাদনার জন্য ছেড়ে দিন";
 "Release to finish" = "শেষ করতে ছেড়ে দিন";
@@ -200,6 +201,7 @@
 "OFF" = "বন্ধ";
 "  (Tab to toggle)" = "  (Tab টগল করতে)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "একটি উপাদানে ক্লিক করুন  ·  কাস্টম এরিয়ার জন্য টানুন  ·  পূর্ণ স্ক্রিনের জন্য F";
+"Click an element  ·  Drag for custom area" = "একটি উপাদানে ক্লিক করুন  ·  কাস্টম এরিয়ার জন্য টানুন";
 "Snap mode: " = "স্ন্যাপ মোড: ";
 "WINDOW" = "উইন্ডো";
 "ELEMENT" = "উপাদান";
@@ -240,6 +242,11 @@
 "Launch at login" = "লগইনে চালু করুন";
 "Show snap alignment guides" = "স্ন্যাপ সারিবদ্ধকরণ গাইড দেখান";
 "Snap selection edges to image boundaries" = "নির্বাচনের প্রান্তগুলি ছবির সীমানায় স্ন্যাপ করুন";
+"Show capture crosshair" = "স্ক্রিনশট নেওয়ার সময় ক্রসহেয়ার দেখান";
+"Theme color" = "থিমের রং";
+"Opacity:" = "অস্বচ্ছতা:";
+"Line width (pt):" = "রেখার পুরুত্ব (pt):";
+"Exit capture without annotations" = "টীকা না থাকলে ক্যাপচার থেকে বের হন";
 "Auto-trim selection on mouse release" = "মাউস বোতাম ছাড়লে ফাঁকা প্রান্ত স্বয়ংক্রিয়ভাবে ছাঁটুন";
 "Auto-trim padding (px):" = "স্বয়ংক্রিয় ছাঁটাইয়ের পরের মার্জিন (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "মূল নির্বাচন বজায় রাখতে মাউস বোতাম ছাড়ার সময় Option কী চেপে রাখুন।";

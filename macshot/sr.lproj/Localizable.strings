@@ -208,7 +208,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Кликни на прозор  ·  Превуци за произвољну област  ·  F за цео екран";
+"Click a window  ·  Drag for custom area" = "Кликни на прозор  ·  Превуци за произвољну област";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Кликни на елемент  ·  Превуци за произвољну област  ·  F за цео екран";
+"Click an element  ·  Drag for custom area" = "Кликни на елемент  ·  Превуци за произвољну област";
 "Drag to select  ·  Click for full screen" = "Превуци за селекцију  ·  Кликни за цео екран";
 "Release to annotate and edit" = "Отпусти за означавање и уређивање";
 "Release to finish" = "Отпусти за завршетак";
@@ -257,6 +259,11 @@
 "Launch at login" = "Покрени при пријављивању";
 "Show snap alignment guides" = "Прикажи водиље за поравнање";
 "Snap selection edges to image boundaries" = "Привежи ивице избора уз границе слике";
+"Show capture crosshair" = "Прикажи крст при снимању";
+"Theme color" = "Боја теме";
+"Opacity:" = "Непрозирност:";
+"Line width (pt):" = "Дебљина линије (pt):";
+"Exit capture without annotations" = "Изађи из снимања ако нема ознака";
 "Auto-trim selection on mouse release" = "Аутоматски опсеци избор при отпуштању дугмета миша";
 "Auto-trim padding (px):" = "Маргина после аутоматског опсецања (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Држи тастер Option док отпушташ дугме миша да би задржао изворни избор.";

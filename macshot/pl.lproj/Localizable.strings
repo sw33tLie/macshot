@@ -192,7 +192,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Kliknij okno  ·  Przeciągnij, aby wybrać obszar  ·  F: pełny ekran";
+"Click a window  ·  Drag for custom area" = "Kliknij okno  ·  Przeciągnij, aby wybrać obszar";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Kliknij element  ·  Przeciągnij, aby wybrać obszar  ·  F: pełny ekran";
+"Click an element  ·  Drag for custom area" = "Kliknij element  ·  Przeciągnij, aby wybrać obszar";
 "Drag to select  ·  Click for full screen" = "Przeciągnij, aby zaznaczyć  ·  Kliknij: pełny ekran";
 "Release to annotate and edit" = "Puść, aby opisać i edytować";
 "Release to finish" = "Puść, aby zakończyć";
@@ -240,6 +242,11 @@
 "Launch at login" = "Uruchamiaj przy logowaniu";
 "Show snap alignment guides" = "Pokaż linie wyrównywania";
 "Snap selection edges to image boundaries" = "Przyciągaj krawędzie zaznaczenia do granic obrazu";
+"Show capture crosshair" = "Pokaż krzyżyk podczas wybierania obszaru";
+"Theme color" = "Kolor motywu";
+"Opacity:" = "Krycie:";
+"Line width (pt):" = "Grubość linii (pt):";
+"Exit capture without annotations" = "Zakończ przechwytywanie, gdy nie ma adnotacji";
 "Auto-trim selection on mouse release" = "Przycinaj zaznaczenie po zwolnieniu przycisku myszy";
 "Auto-trim padding (px):" = "Margines po automatycznym przycięciu (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Przytrzymaj klawisz Option podczas zwalniania przycisku myszy, aby zachować pierwotne zaznaczenie.";

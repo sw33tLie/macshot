@@ -196,7 +196,9 @@
 
 /* Overlay / Canvas */
 "Click a window  \U00B7  Drag for custom area  \U00B7  F for full screen" = "Klikk et vindu  \U00B7  Dra for egendefinert omr\U00E5de  \U00B7  F for fullskjerm";
+"Click a window  \U00B7  Drag for custom area" = "Klikk et vindu  \U00B7  Dra for egendefinert omr\U00E5de";
 "Click an element  \U00B7  Drag for custom area  \U00B7  F for full screen" = "Klikk et element  \U00B7  Dra for egendefinert omr\U00E5de  \U00B7  F for fullskjerm";
+"Click an element  \U00B7  Drag for custom area" = "Klikk et element  \U00B7  Dra for egendefinert omr\U00E5de";
 "Drag to select  \U00B7  Click for full screen" = "Dra for \U00E5 velge  \U00B7  Klikk for fullskjerm";
 "Release to annotate and edit" = "Slipp for \U00E5 kommentere og redigere";
 "Release to finish" = "Slipp for \U00E5 fullf\U00F8re";
@@ -248,6 +250,11 @@
 "Launch at login" = "Start ved innlogging";
 "Show snap alignment guides" = "Vis hjelpelinje for justering";
 "Snap selection edges to image boundaries" = "Fest markeringskanter til bildegrenser";
+"Show capture crosshair" = "Vis hjelpekors ved valg av område";
+"Theme color" = "Temafarge";
+"Opacity:" = "Opasitet:";
+"Line width (pt):" = "Linjebredde (pt):";
+"Exit capture without annotations" = "Avslutt skjermbildemodus hvis det ikke finnes merknader";
 "Auto-trim selection on mouse release" = "Beskjær markeringen automatisk når museknappen slippes";
 "Auto-trim padding (px):" = "Marg etter automatisk beskjæring (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Hold inne Tilvalg-tasten mens du slipper museknappen for å beholde den opprinnelige markeringen.";

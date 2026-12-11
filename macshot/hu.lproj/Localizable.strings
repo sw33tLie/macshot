@@ -191,6 +191,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Kattints egy ablakra  ·  Húzd az egyéni területhez  ·  F a teljes képernyőhöz";
+"Click a window  ·  Drag for custom area" = "Kattints egy ablakra  ·  Húzd az egyéni területhez";
 "Drag to select  ·  Click for full screen" = "Húzd a kiválasztáshoz  ·  Kattints a teljes képernyőhöz";
 "Release to annotate and edit" = "Engedd el a jegyzetelés és szerkesztés megkezdéséhez";
 "Release to finish" = "Engedd el a befejezéshez";
@@ -201,6 +202,7 @@
 "OFF" = "KI";
 "  (Tab to toggle)" = "  (Tab a váltáshoz)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Kattintson egy elemre  ·  Húzzon egyéni területhez  ·  F a teljes képernyőhöz";
+"Click an element  ·  Drag for custom area" = "Kattintson egy elemre  ·  Húzzon egyéni területhez";
 "Snap mode: " = "Illesztés mód: ";
 "WINDOW" = "ABLAK";
 "ELEMENT" = "ELEM";
@@ -249,6 +251,11 @@
 "Launch at login" = "Indítás bejelentkezéskor";
 "Show snap alignment guides" = "Illesztési segédvonalak megjelenítése";
 "Snap selection edges to image boundaries" = "Kijelölés széleinek illesztése a kép határaihoz";
+"Show capture crosshair" = "Szálkereszt megjelenítése képernyőkép készítésekor";
+"Theme color" = "Téma színe";
+"Opacity:" = "Átlátszatlanság:";
+"Line width (pt):" = "Vonalvastagság (pt):";
+"Exit capture without annotations" = "Kilépés a rögzítésből, ha nincsenek jegyzetek";
 "Auto-trim selection on mouse release" = "A kijelölés automatikus körbevágása az egérgomb felengedésekor";
 "Auto-trim padding (px):" = "Margó az automatikus körbevágás után (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Az eredeti kijelölés megtartásához tartsa lenyomva az Option billentyűt az egérgomb felengedésekor.";

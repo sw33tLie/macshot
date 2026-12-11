@@ -175,7 +175,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Click a window  ·  Drag for custom area  ·  F for full screen";
+"Click a window  ·  Drag for custom area" = "Click a window  ·  Drag for custom area";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Click an element  ·  Drag for custom area  ·  F for full screen";
+"Click an element  ·  Drag for custom area" = "Click an element  ·  Drag for custom area";
 "Drag to select  ·  Click for full screen" = "Drag to select  ·  Click for full screen";
 "Release to annotate and edit" = "Release to annotate and edit";
 "Release to finish" = "Release to finish";
@@ -222,6 +224,11 @@
 "Launch at login" = "Launch at login";
 "Show snap alignment guides" = "Show snap alignment guides";
 "Snap selection edges to image boundaries" = "Snap selection edges to image boundaries";
+"Show capture crosshair" = "Show capture crosshair";
+"Theme color" = "Theme color";
+"Opacity:" = "Opacity:";
+"Line width (pt):" = "Line width (pt):";
+"Exit capture without annotations" = "Exit capture without annotations";
 "Auto-trim selection on mouse release" = "Auto-trim selection on mouse release";
 "Auto-trim padding (px):" = "Auto-trim padding (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Hold Option when releasing the mouse to keep the original selection.";

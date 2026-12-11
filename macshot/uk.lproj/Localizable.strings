@@ -208,7 +208,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Клацніть вікно  ·  Перетягніть для довільної області  ·  F для повного екрана";
+"Click a window  ·  Drag for custom area" = "Клацніть вікно  ·  Перетягніть для довільної області";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Клацніть елемент  ·  Перетягніть для довільної області  ·  F для повного екрана";
+"Click an element  ·  Drag for custom area" = "Клацніть елемент  ·  Перетягніть для довільної області";
 "Drag to select  ·  Click for full screen" = "Перетягніть для вибору  ·  Клацніть для повного екрана";
 "Release to annotate and edit" = "Відпустіть для анотації та редагування";
 "Release to finish" = "Відпустіть для завершення";
@@ -257,6 +259,11 @@
 "Launch at login" = "Запускати при вході в систему";
 "Show snap alignment guides" = "Показувати напрямні вирівнювання";
 "Snap selection edges to image boundaries" = "Прив'язувати краї виділення до меж зображення";
+"Show capture crosshair" = "Показувати перехрестя під час захоплення";
+"Theme color" = "Колір теми";
+"Opacity:" = "Непрозорість:";
+"Line width (pt):" = "Товщина лінії (пт):";
+"Exit capture without annotations" = "Вийти з режиму захоплення, якщо немає анотацій";
 "Auto-trim selection on mouse release" = "Автоматично обрізати виділення після відпускання кнопки миші";
 "Auto-trim padding (px):" = "Відступ після автоматичного обрізання (пкс):";
 "Hold Option when releasing the mouse to keep the original selection." = "Щоб зберегти початкове виділення, утримуйте клавішу Option, відпускаючи кнопку миші.";

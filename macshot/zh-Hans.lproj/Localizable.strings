@@ -185,7 +185,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "点按窗口  ·  拖拽自定义区域  ·  F 全屏";
+"Click a window  ·  Drag for custom area" = "点按窗口  ·  拖拽自定义区域";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "点按元素  ·  拖拽自定义区域  ·  F 全屏";
+"Click an element  ·  Drag for custom area" = "点按元素  ·  拖拽自定义区域";
 "Drag to select  ·  Click for full screen" = "拖拽选择  ·  点按全屏捕获";
 "Release to annotate and edit" = "松开以标注和编辑";
 "Release to finish" = "松开以完成";
@@ -234,6 +236,11 @@
 "Launch at login" = "登录时启动";
 "Show snap alignment guides" = "显示对齐辅助线";
 "Snap selection edges to image boundaries" = "将选区边缘吸附到图像边界";
+"Show capture crosshair" = "显示截图十字对齐线";
+"Theme color" = "跟随主题";
+"Opacity:" = "不透明度：";
+"Line width (pt):" = "线宽（pt）：";
+"Exit capture without annotations" = "无标注时退出截图";
 "Auto-trim selection on mouse release" = "松开鼠标时自动贴边";
 "Auto-trim padding (px):" = "自动裁边留白（px）：";
 "Hold Option when releasing the mouse to keep the original selection." = "松开鼠标时按住 Option 可保留原选区。";

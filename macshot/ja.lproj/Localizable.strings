@@ -185,7 +185,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "ウインドウをクリック · ドラッグで範囲選択 · F でフルスクリーン";
+"Click a window  ·  Drag for custom area" = "ウインドウをクリック · ドラッグで範囲選択";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "要素をクリック · ドラッグで範囲選択 · F でフルスクリーン";
+"Click an element  ·  Drag for custom area" = "要素をクリック · ドラッグで範囲選択";
 "Drag to select  ·  Click for full screen" = "ドラッグで選択 · クリックでフルスクリーン";
 "Release to annotate and edit" = "離して注釈・編集";
 "Release to finish" = "離して完了";
@@ -234,6 +236,11 @@
 "Launch at login" = "ログイン時に起動";
 "Show snap alignment guides" = "スナップ整列ガイドを表示";
 "Snap selection edges to image boundaries" = "選択範囲の端を画像の境界にスナップ";
+"Show capture crosshair" = "キャプチャ時に十字ガイドを表示";
+"Theme color" = "テーマのカラー";
+"Opacity:" = "不透明度：";
+"Line width (pt):" = "線の太さ（pt）：";
+"Exit capture without annotations" = "注釈がない場合にキャプチャを終了";
 "Auto-trim selection on mouse release" = "マウスボタンを離したときに選択範囲の余白を自動でトリミング";
 "Auto-trim padding (px):" = "自動トリミング後に残す余白（px）：";
 "Hold Option when releasing the mouse to keep the original selection." = "元の選択範囲を維持するには、Optionキーを押したままマウスボタンを離します。";

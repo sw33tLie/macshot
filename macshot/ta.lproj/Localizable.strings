@@ -191,6 +191,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "சாளரத்தைக் கிளிக் செய்  ·  தனிப்பயன் பகுதிக்கு இழு  ·  முழுத்திரைக்கு F";
+"Click a window  ·  Drag for custom area" = "சாளரத்தைக் கிளிக் செய்  ·  தனிப்பயன் பகுதிக்கு இழு";
 "Drag to select  ·  Click for full screen" = "தேர்வு செய்ய இழு  ·  முழுத்திரைக்கு கிளிக் செய்";
 "Release to annotate and edit" = "குறிப்பெழுத மற்றும் திருத்த விடுவி";
 "Release to finish" = "முடிக்க விடுவி";
@@ -201,6 +202,7 @@
 "OFF" = "நிறுத்து";
 "  (Tab to toggle)" = "  (மாற்ற Tab)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "ஒரு உறுப்பொருளைக் கிளிக் செய்  ·  தனிப்பயன் பகுதிக்கு இழு  ·  முழுத்திரைக்கு F";
+"Click an element  ·  Drag for custom area" = "ஒரு உறுப்பொருளைக் கிளிக் செய்  ·  தனிப்பயன் பகுதிக்கு இழு";
 "Snap mode: " = "ஒட்டு முறை: ";
 "WINDOW" = "சாளரம்";
 "ELEMENT" = "உறுப்பொருள்";
@@ -241,6 +243,11 @@
 "Launch at login" = "உள்நுழையும்போது தொடங்கு";
 "Show snap alignment guides" = "ஒட்டு சீரமைப்பு வழிகாட்டிகளைக் காட்டு";
 "Snap selection edges to image boundaries" = "தேர்வின் விளிம்புகளைப் படத்தின் எல்லைகளுக்கு ஒட்டவை";
+"Show capture crosshair" = "பிடிப்பின்போது குறுக்குக்கோடுகளைக் காட்டு";
+"Theme color" = "தீம் நிறம்";
+"Opacity:" = "ஒளிபுகாமை:";
+"Line width (pt):" = "கோட்டின் அகலம் (pt):";
+"Exit capture without annotations" = "குறிப்புகள் இல்லாவிட்டால் திரைப்பிடிப்பிலிருந்து வெளியேறு";
 "Auto-trim selection on mouse release" = "சுட்டிப் பொத்தானை விடும்போது தேர்வின் வெற்று விளிம்புகளைத் தானாக வெட்டு";
 "Auto-trim padding (px):" = "தானாக வெட்டிய பின் மீதமுள்ள விளிம்பு (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "அசல் தேர்வைத் தக்கவைக்க, சுட்டிப் பொத்தானை விடும்போது Option விசையை அழுத்திப் பிடிக்கவும்.";

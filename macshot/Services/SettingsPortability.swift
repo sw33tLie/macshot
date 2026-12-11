@@ -268,6 +268,7 @@ enum SettingsPortability {
         for (key, value) in toWrite {
             defaults.set(value, forKey: key)
         }
+        ToolShortcutManager.reloadBindings()
 
         return ImportResult(
             appliedCount: toWrite.count,

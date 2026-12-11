@@ -191,7 +191,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Klik op een venster  ·  Sleep voor aangepast gebied  ·  F voor volledig scherm";
+"Click a window  ·  Drag for custom area" = "Klik op een venster  ·  Sleep voor aangepast gebied";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Klik op een element  ·  Sleep voor aangepast gebied  ·  F voor volledig scherm";
+"Click an element  ·  Drag for custom area" = "Klik op een element  ·  Sleep voor aangepast gebied";
 "Drag to select  ·  Click for full screen" = "Sleep om te selecteren  ·  Klik voor volledig scherm";
 "Release to annotate and edit" = "Laat los om te annoteren en bewerken";
 "Release to finish" = "Laat los om te voltooien";
@@ -239,6 +241,11 @@
 "Launch at login" = "Open bij inloggen";
 "Show snap alignment guides" = "Uitlijnhulplijnen tonen";
 "Snap selection edges to image boundaries" = "Selectieranden uitlijnen op afbeeldingsgrenzen";
+"Show capture crosshair" = "Kruisdraad tonen bij opname";
+"Theme color" = "Themakleur";
+"Opacity:" = "Dekking:";
+"Line width (pt):" = "Lijndikte (pt):";
+"Exit capture without annotations" = "Opname afsluiten als er geen annotaties zijn";
 "Auto-trim selection on mouse release" = "Selectie automatisch bijsnijden bij loslaten van de muisknop";
 "Auto-trim padding (px):" = "Marge na automatisch bijsnijden (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Houd de Option-toets ingedrukt bij het loslaten van de muisknop om de oorspronkelijke selectie te behouden.";

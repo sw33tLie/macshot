@@ -191,7 +191,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "คลิกที่หน้าต่าง  ·  ลากเพื่อเลือกพื้นที่  ·  F เพื่อเต็มจอ";
+"Click a window  ·  Drag for custom area" = "คลิกที่หน้าต่าง  ·  ลากเพื่อเลือกพื้นที่";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "คลิกที่องค์ประกอบ  ·  ลากเพื่อเลือกพื้นที่  ·  F เพื่อเต็มจอ";
+"Click an element  ·  Drag for custom area" = "คลิกที่องค์ประกอบ  ·  ลากเพื่อเลือกพื้นที่";
 "Drag to select  ·  Click for full screen" = "ลากเพื่อเลือก  ·  คลิกเพื่อเต็มจอ";
 "Release to annotate and edit" = "ปล่อยเพื่อใส่คำอธิบายและแก้ไข";
 "Release to finish" = "ปล่อยเพื่อเสร็จสิ้น";
@@ -251,6 +253,11 @@
 "Launch at login" = "เปิดเมื่อเข้าสู่ระบบ";
 "Show snap alignment guides" = "แสดงเส้นจัดแนว";
 "Snap selection edges to image boundaries" = "ดูดขอบพื้นที่เลือกเข้ากับขอบเขตของภาพ";
+"Show capture crosshair" = "แสดงเส้นกากบาทขณะจับภาพ";
+"Theme color" = "สีธีม";
+"Opacity:" = "ความทึบ:";
+"Line width (pt):" = "ความหนาของเส้น (pt):";
+"Exit capture without annotations" = "ออกจากการจับภาพเมื่อไม่มีคำอธิบายประกอบ";
 "Auto-trim selection on mouse release" = "ตัดขอบว่างของพื้นที่เลือกโดยอัตโนมัติเมื่อปล่อยปุ่มเมาส์";
 "Auto-trim padding (px):" = "ระยะขอบหลังตัดอัตโนมัติ (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "กดปุ่ม Option ค้างไว้ขณะปล่อยปุ่มเมาส์เพื่อเก็บพื้นที่เลือกเดิมไว้";

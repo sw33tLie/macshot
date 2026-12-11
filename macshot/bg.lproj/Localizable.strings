@@ -208,7 +208,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Щракнете върху прозорец  ·  Плъзнете за произволна област  ·  F за цял екран";
+"Click a window  ·  Drag for custom area" = "Щракнете върху прозорец  ·  Плъзнете за произволна област";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Щракнете върху елемент  ·  Плъзнете за произволна област  ·  F за цял екран";
+"Click an element  ·  Drag for custom area" = "Щракнете върху елемент  ·  Плъзнете за произволна област";
 "Drag to select  ·  Click for full screen" = "Плъзнете за избиране  ·  Щракнете за цял екран";
 "Release to annotate and edit" = "Отпуснете за анотиране и редактиране";
 "Release to finish" = "Отпуснете за завършване";
@@ -257,6 +259,11 @@
 "Launch at login" = "Стартиране при вход";
 "Show snap alignment guides" = "Показване на водачи за подравняване";
 "Snap selection edges to image boundaries" = "Прилепване на ръбовете на селекцията към границите на изображението";
+"Show capture crosshair" = "Показване на кръстосани водачи при заснемане";
+"Theme color" = "Цвят на темата";
+"Opacity:" = "Непрозрачност:";
+"Line width (pt):" = "Дебелина на линията (pt):";
+"Exit capture without annotations" = "Изход от заснемането, ако няма анотации";
 "Auto-trim selection on mouse release" = "Автоматично изрязване при отпускане на бутона на мишката";
 "Auto-trim padding (px):" = "Отстъп след автоматично изрязване (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Задръжте Option, докато отпускате бутона на мишката, за да запазите първоначалната селекция.";

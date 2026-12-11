@@ -12,6 +12,7 @@ protocol OverlayViewDelegate: AnyObject {
     func overlayViewDidRequestSaveAs()
     func overlayViewDidRequestPin()
     func overlayViewDidRequestOCR()
+    func overlayViewDidRequestCancelOCR()
     func overlayViewDidRequestQuickSave()
     func overlayViewDidRequestFileSave()
     func overlayViewDidRequestUpload()
@@ -38,6 +39,7 @@ protocol OverlayViewDelegate: AnyObject {
 
 extension OverlayViewDelegate {
     func overlayViewDidRequestRestoreLastSelection() {}
+    func overlayViewDidRequestCancelOCR() {}
     /// ⌘C during scroll capture: stop and put the stitched image on the
     /// clipboard whatever the capture mode. Plain Stop by default.
     func overlayViewDidRequestCopyScrollCapture() { overlayViewDidRequestStopScrollCapture() }
@@ -230,6 +232,7 @@ class OverlayView: NSView {
     private var dragOffset: NSPoint = .zero
     private var lastDragPoint: NSPoint?  // for shift constraint on flagsChanged
     private var selectionUsesShiftConstraint = false
+    private var heldAutoTrimKeys: Set<UInt16> = []
     private var spaceRepositioning: Bool = false  // Space held during drag to reposition
     private var spaceRepositionLast: NSPoint = .zero  // last mouse position when space reposition started
 
@@ -285,6 +288,8 @@ class OverlayView: NSView {
     private var currentAnnotation: Annotation?
     /// Whether the user is actively drawing/dragging a new annotation.
     var isActivelyDrawing: Bool { currentAnnotation != nil }
+    var hasAnnotationWork: Bool { !annotations.isEmpty || isActivelyDrawing || textEditView != nil }
+    var sessionHasAnnotationWork: (() -> Bool)?
 
     // MARK: - Tool handlers
     private lazy var toolHandlers: [AnnotationTool: AnnotationToolHandler] = {
@@ -760,7 +765,7 @@ class OverlayView: NSView {
     var translateEnabled: Bool = false
 
     /// Set while OCR runs on the selection. Shows a spinner over the selection
-    /// and holds every input except Escape, so a click, double-click or Return
+    /// and holds input except for cancellation, so a click, double-click or Return
     /// can't turn the OCR capture into an ordinary screenshot while Vision works.
     var isRecognizingText: Bool = false {
         didSet {
@@ -2539,15 +2544,24 @@ class OverlayView: NSView {
             : NSColor.black.withAlphaComponent(0.65)
     }
 
+    private var reservesCaptureExitKey: Bool { !isEditorMode && !isRecording && !isScrollCapturing }
+
+    var canSelectFullScreenWithF: Bool {
+        snapMode != .off && ToolShortcutManager.isAvailableBeforeSelection(
+            "f", allowsAutoTrim: isOrdinaryAreaCapture, reservesCaptureExit: reservesCaptureExitKey)
+    }
+
     private func drawIdleHelperText() {
         let line1: String
         let line3state: String
         switch snapMode {
         case .window:
-            line1 = L("Click a window  ·  Drag for custom area  ·  F for full screen")
+            line1 = canSelectFullScreenWithF ? L("Click a window  ·  Drag for custom area  ·  F for full screen")
+                : L("Click a window  ·  Drag for custom area")
             line3state = L("WINDOW")
         case .element:
-            line1 = L("Click an element  ·  Drag for custom area  ·  F for full screen")
+            line1 = canSelectFullScreenWithF ? L("Click an element  ·  Drag for custom area  ·  F for full screen")
+                : L("Click an element  ·  Drag for custom area")
             line3state = L("ELEMENT")
         case .off:
             line1 = L("Drag to select  ·  Click for full screen")
@@ -2998,7 +3012,7 @@ class OverlayView: NSView {
             self?.refreshResolutionAndToolbarLayout()  // re-display W/H in the new unit
         }
         view.showsAutoAdjustButton = !isEditorMode
-        view.autoAdjustShortcut = ToolShortcutManager.tooltipShortcut(for: .adjustSelection)
+        view.autoAdjustShortcut = toolbarShortcut(for: .adjustSelection)
         view.onAutoAdjust = { [weak self] in
             PopoverHelper.dismiss()
             self?.autoAdjustSelection()
@@ -5651,7 +5665,7 @@ class OverlayView: NSView {
             beautifyEnabled: beautifyEnabled, beautifyStyleIndex: beautifyStyleIndex,
             hasAnnotations: movableAnnotations, translateEnabled: translateEnabled,
             isRecording: isRecording,
-            isEditorMode: isEditorMode)
+            isEditorMode: isEditorMode, showsAutoTrim: isOrdinaryAreaCapture)
         if startsInSelectionMoveMode {
             for i in rightButtons.indices {
                 if case .moveSelection = rightButtons[i].action {
@@ -7397,7 +7411,7 @@ class OverlayView: NSView {
         let pixelSelection = pixelSnapped(original, scale: CGFloat(image.width) / source.size.width)
         guard drawRect.contains(original), drawRect.contains(pixelSelection) else { return false }
         let imageGeneration = boundarySnapBuildGeneration
-        let paddingPixels = UserDefaults.standard.integer(forKey: SelectionAutoTrim.paddingKey)
+        let paddingPixels = SelectionAutoTrim.paddingPixels
         let worker = Task.detached(priority: .userInitiated) {
             SelectionAutoTrim.adjustedSelection(in: image, drawRect: drawRect, selection: pixelSelection,
                                                 paddingPixels: paddingPixels,
@@ -8293,11 +8307,18 @@ class OverlayView: NSView {
         needsDisplay = true
     }
 
+    func toolbarShortcut(for action: ToolbarButtonAction) -> String? {
+        if isRecording {
+            // Recording setup handles Move directly, before normal tool-key dispatch.
+            guard action == .moveSelection, !ToolShortcutManager.key(for: .moveSelection).isEmpty else { return nil }
+            return ToolShortcutManager.displayString(for: .moveSelection)
+        }
+        return ToolShortcutManager.tooltipShortcut(for: action, reservesCaptureExit: reservesCaptureExitKey)
+    }
+
     private func toolbarTooltipText(for action: ToolbarButtonAction, base: String?) -> String? {
         guard let base, !base.isEmpty else { return base }
-        guard tooltipShortcutDisplayEnabled,
-              let shortcut = ToolShortcutManager.tooltipShortcut(for: action)
-        else { return base }
+        guard tooltipShortcutDisplayEnabled, let shortcut = toolbarShortcut(for: action) else { return base }
         return "\(base) (\(shortcut))"
     }
 
@@ -8338,6 +8359,9 @@ class OverlayView: NSView {
               !modifiers.contains(.option),
               !modifiers.contains(.control) else { return false }
         let shortcut = ToolShortcutManager.key(for: action).lowercased()
+        if shortcut == ToolShortcutManager.escapeKey || event.keyCode == 53 {
+            return shortcut == ToolShortcutManager.escapeKey && event.keyCode == 53
+        }
         return !shortcut.isEmpty && KeyboardShortcutMatcher.toolCharacters(for: event).contains(shortcut)
     }
 
@@ -8920,6 +8944,20 @@ class OverlayView: NSView {
             break
         case .adjustSelection:
             autoAdjustSelection()
+        case .toggleAutoTrim:
+            let defaults = UserDefaults.standard
+            let enabled = !defaults.bool(forKey: SelectionAutoTrim.enabledKey)
+            defaults.set(enabled, forKey: SelectionAutoTrim.enabledKey)
+            let label = ToolShortcutManager.Action.toggleAutoTrim.label
+            let status = enabled ? L("On") : L("Off")
+            showOverlayError("\(label) · \(status)", isError: false)
+        case .autoTrimPadding:
+            guard state != .selecting, !isActivelyDrawing else { return }
+            endKeyboardMoveSelection()
+            commitTextFieldIfNeeded()
+            let anchor = rightStripView?.buttonViews.first { if case .autoTrimPadding = $0.action { return true }; return false }
+            showAutoTrimPaddingPopover(anchorView: showToolbars ? anchor : nil)
+            return
         case .moveSelection:
             guard let win = window else { break }
             isToolbarMoveDragActive = true
@@ -9409,17 +9447,7 @@ class OverlayView: NSView {
                 needsDisplay = true
                 // If double-click, immediately enter edit mode
                 if let event = NSApp.currentEvent, event.clickCount >= 2 {
-                    textEditor.editingAnnotation = existingAnn
-                    textEditor.restoreState(from: existingAnn)
-                    if let idx = annotations.firstIndex(where: { $0 === existingAnn }) {
-                        annotations.remove(at: idx)
-                        selectedAnnotation = nil
-                    }
-                    showTextField(
-                        at: existingAnn.textDrawRect.origin,
-                        existingText: existingAnn.attributedText,
-                        existingFrame: existingAnn.textDrawRect)
-                    cachedCompositedImage = nil
+                    editTextAnnotation(existingAnn)
                 }
             } else if !justDismissedTextEditor {
                 // Click on empty space → new text annotation, immediately enter
@@ -9527,15 +9555,7 @@ class OverlayView: NSView {
         }
         // Check edit button (text annotations only)
         if selected.tool == .text && annotationEditButtonRect != .zero && annotationEditButtonRect.contains(point) {
-            textEditor.restoreState(from: selected)
-            if let idx = annotations.firstIndex(where: { $0 === selected }) {
-                annotations.remove(at: idx)
-                selectedAnnotation = nil
-            }
-            showTextField(
-                at: selected.textDrawRect.origin, existingText: selected.attributedText,
-                existingFrame: selected.textDrawRect)
-            needsDisplay = true
+            editTextAnnotation(selected)
             return true
         }
         // Check delete button
@@ -9552,16 +9572,7 @@ class OverlayView: NSView {
         // Double-click on text annotation — enter edit mode
         if selected.tool == .text && selected.hitTest(point: point) {
             if let event = NSApp.currentEvent, event.clickCount >= 2 {
-                textEditor.editingAnnotation = selected
-                textEditor.restoreState(from: selected)
-                if let idx = annotations.firstIndex(where: { $0 === selected }) {
-                    annotations.remove(at: idx)
-                    selectedAnnotation = nil
-                }
-                showTextField(
-                    at: selected.textDrawRect.origin, existingText: selected.attributedText,
-                    existingFrame: selected.textDrawRect)
-                cachedCompositedImage = nil
+                editTextAnnotation(selected)
                 return true
             }
         }
@@ -9599,6 +9610,17 @@ class OverlayView: NSView {
 
     // MARK: - Text Field
 
+    func editTextAnnotation(_ annotation: Annotation) {
+        guard let index = annotations.firstIndex(where: { $0 === annotation }) else { return }
+        textEditor.restoreState(from: annotation)
+        annotations.remove(at: index)
+        selectedAnnotation = nil
+        showTextField(
+            at: annotation.textDrawRect.origin, existingText: annotation.attributedText,
+            existingFrame: annotation.textDrawRect)
+        textEditor.editingAnnotation = (annotation, index)
+    }
+
     private func showTextField(
         at point: NSPoint, existingText: NSAttributedString? = nil, existingFrame: NSRect = .zero
     ) {
@@ -9617,6 +9639,14 @@ class OverlayView: NSView {
         window?.makeFirstResponder(self)
         rebuildToolbarLayout()
         needsDisplay = true
+    }
+
+    private func finishTextEditingOnEscape() {
+        if textEditor.editingAnnotation != nil {
+            cancelTextEditing()
+        } else {
+            commitTextFieldIfNeeded()
+        }
     }
 
     private func toggleInputMonitoredRecordingOverlay(forKey key: String) {
@@ -9846,7 +9876,9 @@ class OverlayView: NSView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if isProcessingSelection { return event.keyCode != 53 }
+        if isProcessingSelection {
+            return event.keyCode != 53 && (isEditorMode || !eventMatchesToolShortcut(event, action: .exitUnannotatedCapture))
+        }
         finishAutoTrimPresentation()
         // Typing in a popover's text field over this canvas (hex color code,
         // emoji search): its shortcuts belong to that field, not the capture.
@@ -9939,12 +9971,57 @@ class OverlayView: NSView {
         return super.performKeyEquivalent(with: event)
     }
 
+    private func handleToolShortcut(_ action: ToolbarButtonAction, event: NSEvent) -> Bool {
+        switch action {
+        case .toggleAutoTrim, .autoTrimPadding:
+            guard isOrdinaryAreaCapture else { return false }
+            if !event.isARepeat {
+                heldAutoTrimKeys.insert(event.keyCode)
+                handleToolbarAction(action)
+            }
+            return true
+        default:
+            break
+        }
+
+        guard state == .selected else { return false }
+        switch action {
+        case .moveSelection:
+            if !isKeyboardMoveSelectionActive { _ = startKeyboardMoveSelection() }
+        case .detach:
+            if shouldAllowDetach() { handleToolbarAction(action) }
+        case .pin, .scrollCapture:
+            if !isEditorMode { handleToolbarAction(action) }
+        default:
+            handleToolbarAction(action)
+        }
+        return true
+    }
+
+    @discardableResult
+    private func exitCaptureIfUnannotated() -> Bool {
+        // A keyboard exit dismisses every screen, including any in-progress text or drawing.
+        guard !hasAnnotationWork, sessionHasAnnotationWork?() != true else { return false }
+        if autoTrimTask != nil { cancelAutoTrim() }
+        overlayDelegate?.overlayViewDidCancel()
+        return true
+    }
+
     override func keyDown(with event: NSEvent) {
+        // A held trim key can resolve to a different tool after mouse-up.
+        if event.isARepeat {
+            if heldAutoTrimKeys.contains(event.keyCode) { return }
+        } else {
+            heldAutoTrimKeys.remove(event.keyCode) // Key-up may have gone to a popover.
+        }
         finishAutoTrimPresentation()
         if isProcessingSelection {
-            if event.keyCode == 53 {  // Escape abandons the capture
-                cancelAutoTrim()
-                overlayDelegate?.overlayViewDidCancel()
+            guard !event.isARepeat else { return }
+            let isEscape = event.keyCode == 53
+            let isExitKey = isEditorMode ? isEscape : eventMatchesToolShortcut(event, action: .exitUnannotatedCapture)
+            if isExitKey && exitCaptureIfUnannotated() { return }
+            if isEscape && isRecognizingText {
+                overlayDelegate?.overlayViewDidRequestCancelOCR()
             }
             return
         }
@@ -9960,53 +10037,9 @@ class OverlayView: NSView {
             return
         }
 
-        // Character-based so the shortcut follows QWERTZ/AZERTY/Dvorak.
-        if state == .idle && snapMode != .off
-            && KeyboardShortcutMatcher.matches(event, character: "f", modifiers: [])
-        {
-            selectionRect = bounds
-            state = .selected
-            hoveredSnapRect = nil
-            if !hasPendingSelectionAction { showToolbars = true }
-            overlayDelegate?.overlayViewDidFinishSelection(selectionRect)
-            runPendingSelectionActions()
-            needsDisplay = true
-            return
-        }
-
-        // R restores the previous capture region while the overlay is still
-        // waiting for a selection. Once selected, R keeps its normal Rectangle
-        // tool shortcut behavior.
-        if state == .idle, !isEditorMode, textEditView == nil,
-           KeyboardShortcutMatcher.matches(event, character: "r", modifiers: []) {
-            overlayDelegate?.overlayViewDidRequestRestoreLastSelection()
-            return
-        }
-
-        // Arrow keys nudge the selected annotations: 1 pt, or 10 pt with Shift.
-        if (123...126).contains(event.keyCode), state == .selected, textEditView == nil,
-           !selectedAnnotations.isEmpty, !isDraggingAnnotation, !isResizingAnnotation, !isRotatingAnnotation,
-           KeyboardShortcutMatcher.modifiers(in: event).subtracting(.shift).isEmpty {
-            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-            let delta: NSPoint
-            switch event.keyCode {
-            case 123: delta = NSPoint(x: -step, y: 0)
-            case 124: delta = NSPoint(x: step, y: 0)
-            case 125: delta = NSPoint(x: 0, y: -step)
-            default: delta = NSPoint(x: 0, y: step)
-            }
-            nudgeSelectedAnnotations(by: delta)
-            return
-        }
-
-        // Space: reposition shape/selection mid-drag (design tool convention).
-        // When it is not actionable, still consume it so key repeat never falls
-        // through to AppKit's "unhandled key" beep while the overlay is focused.
-        if event.keyCode == 49 && textEditView == nil
-            && !event.modifierFlags.contains(.command)
-            && !event.modifierFlags.contains(.option)
-            && !event.modifierFlags.contains(.control)
-        {
+        let isPlainSpace = event.keyCode == 49 && textEditView == nil
+            && KeyboardShortcutMatcher.modifiers(in: event).isDisjoint(with: [.command, .option, .control])
+        if isPlainSpace {
             // Swallow all repeats while repositioning to prevent system beep
             if spaceRepositioning { return }
 
@@ -10034,27 +10067,43 @@ class OverlayView: NSView {
                     return
                 }
             }
+        }
+
+        // Reserve the configured key on the capture canvas even when an annotation
+        // prevents exiting. A conflicting tool such as Pin must not close the capture.
+        if event.keyCode != 53, reservesCaptureExitKey, textEditView == nil,
+           eventMatchesToolShortcut(event, action: .exitUnannotatedCapture) {
+            if !event.isARepeat, !PopoverHelper.isVisible, !(colorWheel.isVisible && colorWheel.isSticky) {
+                exitCaptureIfUnannotated()
+            }
+            return
+        }
+
+        if isPlainSpace {
             // Space may be a user-configured action shortcut (Copy, Save, Pin, …).
             // The reposition feature only owns Space during an active drag, so an
             // idle press must go through the same dispatch as every other key (#292).
-            if !event.isARepeat, state == .selected,
-               let action = ToolShortcutManager.lookupAction(for: " ") {
-                switch action {
-                case .moveSelection:
-                    if !isKeyboardMoveSelectionActive {
-                        _ = startKeyboardMoveSelection()
-                    }
-                case .detach:
-                    if shouldAllowDetach() { handleToolbarAction(.detach) }
-                case .pin, .scrollCapture:
-                    if !isEditorMode { handleToolbarAction(action) }
-                default:
-                    handleToolbarAction(action)
-                }
-                return
+            if !event.isARepeat, let action = ToolShortcutManager.lookupAction(for: " ", hasSelection: state == .selected) {
+                _ = handleToolShortcut(action, event: event)
             }
             // Unbound Space is still consumed so key repeat never falls through
             // to AppKit's "unhandled key" beep while the overlay is focused.
+            return
+        }
+
+        // Arrow keys nudge the selected annotations: 1 pt, or 10 pt with Shift.
+        if (123...126).contains(event.keyCode), state == .selected, textEditView == nil,
+           !selectedAnnotations.isEmpty, !isDraggingAnnotation, !isResizingAnnotation, !isRotatingAnnotation,
+           KeyboardShortcutMatcher.modifiers(in: event).subtracting(.shift).isEmpty {
+            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+            let delta: NSPoint
+            switch event.keyCode {
+            case 123: delta = NSPoint(x: -step, y: 0)
+            case 124: delta = NSPoint(x: step, y: 0)
+            case 125: delta = NSPoint(x: 0, y: -step)
+            default: delta = NSPoint(x: 0, y: step)
+            }
+            nudgeSelectedAnnotations(by: delta)
             return
         }
 
@@ -10072,14 +10121,21 @@ class OverlayView: NSView {
                 colorWheel.dismiss()
                 needsDisplay = true
             } else if textEditView != nil {
-                cancelTextEditing()
+                finishTextEditingOnEscape()
             } else if PopoverHelper.isVisible {
                 PopoverHelper.dismiss()
             } else if !selectedAnnotations.isEmpty {
                 selectedAnnotations = []
                 needsDisplay = true
-            } else {
+            } else if isEditorMode {
                 overlayDelegate?.overlayViewDidCancel()
+            } else if !event.isARepeat {
+                // A one-shot selection has no Cancel button before it produces its output.
+                let needsCancelKey = (hasPendingSelectionAction || autoTranslateOverlayMode)
+                    && ToolShortcutManager.key(for: .exitUnannotatedCapture).isEmpty
+                if needsCancelKey || eventMatchesToolShortcut(event, action: .exitUnannotatedCapture) {
+                    exitCaptureIfUnannotated()
+                }
             }
         case 48:  // Tab
             if state == .idle {
@@ -10132,27 +10188,32 @@ class OverlayView: NSView {
                     }
                 }
             }
-            // Single-key tool shortcuts (only when selected, not editing text, no modifiers)
-            if state == .selected && textEditView == nil && !event.modifierFlags.contains(.command)
+            // Auto-trim can be toggled before mouse-up. Other tools require a selection.
+            let hasSelection = state == .selected
+            if (hasSelection || isOrdinaryAreaCapture)
+                && textEditView == nil && !event.modifierFlags.contains(.command)
                 && !event.modifierFlags.contains(.option) && !event.modifierFlags.contains(.control)
             {
                 let action = KeyboardShortcutMatcher.toolCharacters(for: event)
                     .lazy
-                    .compactMap { ToolShortcutManager.lookupAction(for: $0) }
+                    .compactMap { ToolShortcutManager.lookupAction(for: $0, hasSelection: hasSelection) }
                     .first
-                if let action {
-                    switch action {
-                    case .moveSelection:
-                        if !isKeyboardMoveSelectionActive {
-                            _ = startKeyboardMoveSelection()
-                        }
-                    case .detach:
-                        if shouldAllowDetach() { handleToolbarAction(.detach) }
-                    case .pin, .scrollCapture:
-                        if !isEditorMode { handleToolbarAction(action) }
-                    default:
-                        handleToolbarAction(action)
-                    }
+                if let action, handleToolShortcut(action, event: event) { return }
+            }
+            // Explicit auto-trim bindings take priority over idle F/R.
+            if state == .idle, textEditView == nil {
+                if canSelectFullScreenWithF, KeyboardShortcutMatcher.matches(event, character: "f", modifiers: []) {
+                    selectionRect = bounds
+                    state = .selected
+                    hoveredSnapRect = nil
+                    if !hasPendingSelectionAction { showToolbars = true }
+                    overlayDelegate?.overlayViewDidFinishSelection(selectionRect)
+                    runPendingSelectionActions()
+                    needsDisplay = true
+                    return
+                }
+                if !isEditorMode, KeyboardShortcutMatcher.matches(event, character: "r", modifiers: []) {
+                    overlayDelegate?.overlayViewDidRequestRestoreLastSelection()
                     return
                 }
             }
@@ -10215,6 +10276,7 @@ class OverlayView: NSView {
     }
 
     override func keyUp(with event: NSEvent) {
+        heldAutoTrimKeys.remove(event.keyCode)
         if isKeyboardMoveSelectionActive && eventEndsKeyboardMoveSelection(event) {
             endKeyboardMoveSelection()
             return
@@ -11017,6 +11079,7 @@ class OverlayView: NSView {
     }
 
     func reset() {
+        heldAutoTrimKeys.removeAll()
         cancelAutoTrim()
         state = .idle
         selectionRect = .zero
@@ -11144,7 +11207,7 @@ extension OverlayView: NSTextViewDelegate {
             return true
         }
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-            cancelTextEditing()
+            finishTextEditingOnEscape()
             return true
         }
         return false

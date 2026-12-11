@@ -22,6 +22,18 @@ nonisolated enum SelectionAutoTrim {
     static let enabledKey = "autoTrimSelectionEnabled"
     static let paddingKey = "autoTrimPaddingPixels"
 
+    static var paddingPixels: Int {
+        max(0, UserDefaults.standard.integer(forKey: paddingKey))
+    }
+
+    @discardableResult
+    static func setPadding(from text: String) -> Bool {
+        guard let pixels = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              pixels >= 0 else { return false }
+        UserDefaults.standard.set(pixels, forKey: paddingKey)
+        return true
+    }
+
     private static let defaultTolerance = 3
     private static let minimumSelectionSize: CGFloat = 4
 

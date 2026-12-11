@@ -7,7 +7,7 @@ extension Notification.Name {
 // Toolbar buttons drawn directly in the OverlayView (not a separate window).
 // This avoids window-level z-order issues and matches Flameshot's look.
 
-enum ToolbarButtonAction {
+enum ToolbarButtonAction: Equatable {
     case tool(AnnotationTool)
     case color
     case sizeDisplay
@@ -23,6 +23,8 @@ enum ToolbarButtonAction {
     case cancel
     case moveSelection
     case adjustSelection
+    case toggleAutoTrim
+    case autoTrimPadding
     case delayCapture
     case upload
     case share
@@ -503,7 +505,7 @@ class ToolbarLayout {
     static func rightButtons(
         beautifyEnabled: Bool = false, beautifyStyleIndex: Int = 0, hasAnnotations: Bool = false,
         translateEnabled: Bool = false, isRecording: Bool = false,
-        isEditorMode: Bool = false
+        isEditorMode: Bool = false, showsAutoTrim: Bool = false
     ) -> [ToolbarButton] {
         var buttons: [ToolbarButton] = []
 
@@ -583,6 +585,17 @@ class ToolbarLayout {
                 ToolbarButton(
                     action: .moveSelection, sfSymbol: "arrow.up.and.down.and.arrow.left.and.right",
                     tooltip: L("Move Selection")))
+            if showsAutoTrim {
+                let enabled = UserDefaults.standard.bool(forKey: SelectionAutoTrim.enabledKey)
+                let label = ToolShortcutManager.Action.toggleAutoTrim.label
+                let status = enabled ? L("On") : L("Off")
+                buttons.append(ToolbarButton(
+                    action: .toggleAutoTrim, sfSymbol: "arrow.down.right.and.arrow.up.left",
+                    tooltip: "\(label) · \(status)", isSelected: enabled))
+                buttons.append(ToolbarButton(
+                    action: .autoTrimPadding, sfSymbol: "rectangle.inset.filled",
+                    tooltip: ToolShortcutManager.Action.autoTrimPadding.label))
+            }
             buttons.append(
                 ToolbarButton(
                     action: .detach, sfSymbol: "arrow.up.forward.app",

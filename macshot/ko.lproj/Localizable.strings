@@ -185,7 +185,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "윈도우 클릭  ·  드래그하여 영역 선택  ·  F 전체 화면";
+"Click a window  ·  Drag for custom area" = "윈도우 클릭  ·  드래그하여 영역 선택";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "요소 클릭  ·  드래그하여 영역 선택  ·  F 전체 화면";
+"Click an element  ·  Drag for custom area" = "요소 클릭  ·  드래그하여 영역 선택";
 "Drag to select  ·  Click for full screen" = "드래그하여 선택  ·  클릭하여 전체 화면";
 "Release to annotate and edit" = "놓으면 주석 및 편집";
 "Release to finish" = "놓으면 완료";
@@ -234,6 +236,11 @@
 "Launch at login" = "로그인 시 실행";
 "Show snap alignment guides" = "스냅 정렬 가이드 표시";
 "Snap selection edges to image boundaries" = "선택 영역 가장자리를 이미지 경계에 스냅";
+"Show capture crosshair" = "캡처할 때 십자선 표시";
+"Theme color" = "테마 색상";
+"Opacity:" = "불투명도:";
+"Line width (pt):" = "선 두께(pt):";
+"Exit capture without annotations" = "주석이 없을 때 캡처 종료";
 "Auto-trim selection on mouse release" = "마우스 버튼을 놓으면 선택 영역의 빈 가장자리 자동으로 자르기";
 "Auto-trim padding (px):" = "자동 자르기 후 남길 여백(px):";
 "Hold Option when releasing the mouse to keep the original selection." = "원래 선택 영역을 유지하려면 Option 키를 누른 채 마우스 버튼을 놓으세요.";

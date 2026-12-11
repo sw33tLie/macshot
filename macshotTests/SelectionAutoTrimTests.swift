@@ -18,6 +18,17 @@ final class SelectionAutoTrimTests: XCTestCase {
         return try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
     }
 
+    func testPaddingSettingAcceptsOnlyNonnegativeIntegers() {
+        withDefaults([SelectionAutoTrim.paddingKey: 4]) {
+            XCTAssertTrue(SelectionAutoTrim.setPadding(from: " 12 "))
+            XCTAssertFalse(SelectionAutoTrim.setPadding(from: "-3"))
+            XCTAssertFalse(SelectionAutoTrim.setPadding(from: "1.5"))
+            XCTAssertEqual(SelectionAutoTrim.paddingPixels, 12)
+            XCTAssertTrue(SelectionAutoTrim.setPadding(from: "0"))
+            XCTAssertEqual(SelectionAutoTrim.paddingPixels, 0)
+        }
+    }
+
     func testMapsOneXCoordinatesWithinOffCenterSelection() throws {
         let image = try fixture(scale: 1, background: NSColor.white.cgColor,
                                 foreground: NSColor.black.cgColor,

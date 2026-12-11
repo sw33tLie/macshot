@@ -192,7 +192,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Klik jendela  ·  Seret untuk area kustom  ·  F untuk layar penuh";
+"Click a window  ·  Drag for custom area" = "Klik jendela  ·  Seret untuk area kustom";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Klik elemen  ·  Seret untuk area kustom  ·  F untuk layar penuh";
+"Click an element  ·  Drag for custom area" = "Klik elemen  ·  Seret untuk area kustom";
 "Drag to select  ·  Click for full screen" = "Seret untuk memilih  ·  Klik untuk layar penuh";
 "Release to annotate and edit" = "Lepaskan untuk menganotasi dan mengedit";
 "Release to finish" = "Lepaskan untuk menyelesaikan";
@@ -252,6 +254,11 @@
 "Launch at login" = "Jalankan saat masuk";
 "Show snap alignment guides" = "Tampilkan panduan perataan jepret";
 "Snap selection edges to image boundaries" = "Jepretkan tepi pilihan ke batas gambar";
+"Show capture crosshair" = "Tampilkan garis silang saat menangkap layar";
+"Theme color" = "Warna tema";
+"Opacity:" = "Opasitas:";
+"Line width (pt):" = "Ketebalan garis (pt):";
+"Exit capture without annotations" = "Keluar dari mode tangkapan jika tidak ada anotasi";
 "Auto-trim selection on mouse release" = "Pangkas pilihan otomatis saat tombol mouse dilepas";
 "Auto-trim padding (px):" = "Margin setelah pemangkasan otomatis (px):";
 "Hold Option when releasing the mouse to keep the original selection." = "Tahan tombol Option saat melepas tombol mouse untuk mempertahankan pilihan awal.";
