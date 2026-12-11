@@ -1533,6 +1533,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         pendingRestoreLastArea = false
     }
 
+    func registerCaptureOverlay(_ controller: OverlayWindowController, autoOCR: Bool) {
+        controller.overlayDelegate = self
+        controller.setAutoOCRMode(autoOCR)
+        overlayControllers.append(controller)
+    }
+
     private func performCapture(fromMenu: Bool) {
         captureTimingTrace?.mark("performCapture entered fromMenu=\(fromMenu)")
         let screens = measureCaptureTiming("NSScreen.screens") {
@@ -1561,20 +1567,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             let controller = measureCaptureTiming("acquire pooled overlay") {
                 pooledController(for: screen)
             }
-            controller.overlayDelegate = self
+            registerCaptureOverlay(controller, autoOCR: pendingOCRMode)
             if let trace = captureTimingTrace {
                 controller.timingMark = { label in trace.mark(label) }
             }
             controller.capturedWindowTitle = capturedWindowTitle
             controller.capturedAppName = FilenameFormatter.appNameForTemplate(previousApp?.localizedName)
             if pendingRecordMode { controller.setAutoRecordMode() }
-            if pendingOCRMode { controller.setAutoOCRMode() }
             if pendingTranslateOverlayMode { controller.setAutoTranslateOverlayMode(targetLang: pendingTranslateOverlayLang) }
             if pendingQuickCaptureMode { controller.setAutoQuickSaveMode() }
             if pendingScrollCaptureMode { controller.setAutoScrollCaptureMode() }
             controllers.append(controller)
         }
-        overlayControllers.append(contentsOf: controllers)
 
         pendingRecordMode = false
         let didApplyFullScreenRecord = pendingFullScreenRecord
@@ -2803,11 +2807,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 // MARK: - OverlayWindowControllerDelegate
 
 extension AppDelegate: OverlayWindowControllerDelegate {
+    var captureSessionHasAnnotations: Bool {
+        overlayControllers.contains(where: \.hasAnnotationWork)
+    }
+
     func overlayDidRequestRestoreLastSelection(_ controller: OverlayWindowController) {
         restoreLastSelection(controllers: overlayControllers)
     }
 
     func overlayDidCancel(_ controller: OverlayWindowController) {
+        if scrollCaptureController != nil {
+            overlayDidRequestCancelScrollCapture(controller)
+            return
+        }
         // If the user cancels while in recording setup (before capture started),
         // just dismiss. If recording is actively capturing, stop it.
         if controller === recordingOverlayController, let engine = recordingEngine {
@@ -2935,6 +2947,11 @@ extension AppDelegate: OverlayWindowControllerDelegate {
         if let app = appToRefocus, !app.isTerminated, app.bundleIdentifier != Bundle.main.bundleIdentifier {
             DispatchQueue.main.async { AppDelegate.activateApp(app) }
         }
+    }
+
+    func overlayDidStartOCR(_ controller: OverlayWindowController) {
+        // A single selection consumes Capture OCR & QR for the whole session.
+        for overlay in overlayControllers { overlay.setAutoOCRMode(false) }
     }
 
     func overlayDidRequestOCR(_ controller: OverlayWindowController, result: OCRScanResult, image: NSImage?) {
@@ -3571,12 +3588,7 @@ extension AppDelegate: OverlayWindowControllerDelegate {
             return
         }
 
-        scrollCaptureOverlayController = controller
-
-        scrollCaptureCopyRequested = false
-        let scc = ScrollCaptureController(captureRect: rect, screen: screen)
-        scc.excludedWindowIDs = overlayControllers.map { $0.windowNumber }
-        scrollCaptureController = scc
+        let scc = prepareScrollCapture(for: controller, rect: rect, screen: screen)
 
         // Read max height for the overlay HUD progress bar
         let maxH = UserDefaults.standard.object(forKey: "scrollMaxHeight") as? Int ?? 30000
@@ -3611,6 +3623,15 @@ extension AppDelegate: OverlayWindowControllerDelegate {
         }
 
         Task { await scc.startSession() }
+    }
+
+    func prepareScrollCapture(for owner: OverlayWindowController, rect: NSRect, screen: NSScreen) -> ScrollCaptureController {
+        let session = ScrollCaptureController(captureRect: rect, screen: screen)
+        session.excludedWindowIDs = overlayControllers.map { $0.windowNumber }
+        scrollCaptureController = session
+        scrollCaptureOverlayController = owner
+        scrollCaptureCopyRequested = false
+        return session
     }
 
     func overlayDidRequestStopScrollCapture(_ controller: OverlayWindowController) {

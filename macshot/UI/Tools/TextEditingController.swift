@@ -56,8 +56,8 @@ class TextEditingController {
 
     var isEditing: Bool { textView != nil }
 
-    /// The annotation being re-edited (removed from canvas, restored on cancel).
-    var editingAnnotation: Annotation?
+    /// The annotation being re-edited and its original position in the layer order.
+    var editingAnnotation: (annotation: Annotation, index: Int)?
 
     // MARK: - Font construction
 
@@ -418,18 +418,14 @@ class TextEditingController {
             canvas.undoStack.append(.added(annotation))
             canvas.redoStack.removeAll()
         }
-        editingAnnotation = nil
-        sv.removeFromSuperview()
         dismiss()
     }
 
     /// Cancel editing, restoring the original annotation if re-editing.
     func cancel(canvas: TextEditingCanvas) {
-        if let ann = editingAnnotation {
-            canvas.annotations.append(ann)
-            editingAnnotation = nil
+        if let original = editingAnnotation {
+            canvas.annotations.insert(original.annotation, at: min(original.index, canvas.annotations.count))
         }
-        scrollView?.removeFromSuperview()
         dismiss()
     }
 
@@ -441,6 +437,7 @@ class TextEditingController {
         scrollView?.removeFromSuperview()
         scrollView = nil
         textView = nil
+        editingAnnotation = nil
     }
 
     // MARK: - Resize

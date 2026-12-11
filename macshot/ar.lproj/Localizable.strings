@@ -187,6 +187,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "انقر على نافذة  ·  اسحب لتحديد منطقة  ·  F لملء الشاشة";
+"Click a window  ·  Drag for custom area" = "انقر على نافذة  ·  اسحب لتحديد منطقة";
 "Drag to select  ·  Click for full screen" = "اسحب للتحديد  ·  انقر لملء الشاشة";
 "Release to annotate and edit" = "أفلت للتعليق والتعديل";
 "Release to finish" = "أفلت للإنهاء";
@@ -197,6 +198,7 @@
 "OFF" = "إيقاف";
 "  (Tab to toggle)" = "  (Tab للتبديل)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "انقر على عنصر  ·  اسحب لتحديد منطقة  ·  F لملء الشاشة";
+"Click an element  ·  Drag for custom area" = "انقر على عنصر  ·  اسحب لتحديد منطقة";
 "Snap mode: " = "وضع التقاط: ";
 "WINDOW" = "نافذة";
 "ELEMENT" = "عنصر";
@@ -237,6 +239,14 @@
 "Launch at login" = "التشغيل عند تسجيل الدخول";
 "Show snap alignment guides" = "عرض خطوط المحاذاة";
 "Snap selection edges to image boundaries" = "محاذاة حواف التحديد إلى حدود الصورة";
+"Show capture crosshair" = "إظهار الخطوط المتقاطعة أثناء الالتقاط";
+"Theme color" = "لون السمة";
+"Opacity:" = "العتامة:";
+"Line width (pt):" = "سُمك الخط (pt):";
+"Exit capture without annotations" = "الخروج من الالتقاط عند عدم وجود تعليقات توضيحية";
+"Auto-trim selection on mouse release" = "اقتصاص الحواف الفارغة تلقائيًا عند إفلات زر الماوس";
+"Auto-trim padding (px):" = "الهامش بعد الاقتصاص التلقائي (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "اضغط مطولًا على مفتاح Option أثناء إفلات زر الماوس للإبقاء على التحديد الأصلي.";
 "Capture mouse cursor in screenshot" = "التقاط مؤشر الفأرة في لقطة الشاشة";
 "Double-click selection to copy" = "النقر المزدوج على التحديد للنسخ";
 "Hide capture instructions" = "إخفاء تعليمات الالتقاط";

@@ -208,7 +208,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Kliknite na okno  ·  Potiahnite pre vlastnú oblasť  ·  F pre celú obrazovku";
+"Click a window  ·  Drag for custom area" = "Kliknite na okno  ·  Potiahnite pre vlastnú oblasť";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Kliknite na prvok  ·  Potiahnite pre vlastnú oblasť  ·  F pre celú obrazovku";
+"Click an element  ·  Drag for custom area" = "Kliknite na prvok  ·  Potiahnite pre vlastnú oblasť";
 "Drag to select  ·  Click for full screen" = "Potiahnite pre výber  ·  Kliknite pre celú obrazovku";
 "Release to annotate and edit" = "Pustite pre anotáciu a úpravu";
 "Release to finish" = "Pustite pre dokončenie";
@@ -257,6 +259,14 @@
 "Launch at login" = "Spustiť pri prihlásení";
 "Show snap alignment guides" = "Zobraziť vodiace čiary zarovnania";
 "Snap selection edges to image boundaries" = "Prichytiť okraje výberu k hraniciam obrázka";
+"Show capture crosshair" = "Zobraziť zameriavací kríž pri snímaní";
+"Theme color" = "Farba témy";
+"Opacity:" = "Nepriehľadnosť:";
+"Line width (pt):" = "Hrúbka čiary (pt):";
+"Exit capture without annotations" = "Ukončiť snímanie, ak nie sú žiadne anotácie";
+"Auto-trim selection on mouse release" = "Automaticky orezať výber po uvoľnení tlačidla myši";
+"Auto-trim padding (px):" = "Okraj po automatickom orezaní (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Ak chcete zachovať pôvodný výber, pri uvoľnení tlačidla myši podržte kláves Option.";
 "Enhance browser and Electron element snapping" = "Zlepšiť prichytenie prvkov v prehliadači a Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Vytvára strom dostupnosti cieľovej aplikácie v režime prvkov. Zakážte, ak sa prehliadač alebo Electron aplikácia stane pomalým alebo má problémy s vstupom.";
 "Capture mouse cursor in screenshot" = "Zachytiť kurzor myši na snímke obrazovky";

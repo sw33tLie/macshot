@@ -192,7 +192,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Fenster klicken  ·  Ziehen für eigenen Bereich  ·  F für Vollbild";
+"Click a window  ·  Drag for custom area" = "Fenster klicken  ·  Ziehen für eigenen Bereich";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Element klicken  ·  Ziehen für eigenen Bereich  ·  F für Vollbild";
+"Click an element  ·  Drag for custom area" = "Element klicken  ·  Ziehen für eigenen Bereich";
 "Drag to select  ·  Click for full screen" = "Ziehen zum Auswählen  ·  Klicken für Vollbild";
 "Release to annotate and edit" = "Loslassen zum Beschriften und Bearbeiten";
 "Release to finish" = "Loslassen zum Abschließen";
@@ -240,6 +242,14 @@
 "Launch at login" = "Bei Anmeldung starten";
 "Show snap alignment guides" = "Ausrichtungshilfen anzeigen";
 "Snap selection edges to image boundaries" = "Auswahlkanten an Bildgrenzen ausrichten";
+"Show capture crosshair" = "Fadenkreuz bei der Aufnahme anzeigen";
+"Theme color" = "Themenfarbe";
+"Opacity:" = "Deckkraft:";
+"Line width (pt):" = "Linienstärke (pt):";
+"Exit capture without annotations" = "Aufnahme beenden, wenn keine Anmerkungen vorhanden sind";
+"Auto-trim selection on mouse release" = "Auswahl beim Loslassen der Maustaste automatisch zuschneiden";
+"Auto-trim padding (px):" = "Rand nach automatischem Zuschnitt (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Halte beim Loslassen der Maustaste die Wahltaste (Option) gedrückt, um die ursprüngliche Auswahl beizubehalten.";
 "Enhance browser and Electron element snapping" = "Browser- und Electron-Element-Einrasten verbessern";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Baut den Accessibility-Baum der Ziel-App im Element-Modus auf. Deaktivieren Sie dies, wenn ein Browser oder eine Electron-App langsam wird oder Eingabeprobleme hat.";
 "Capture mouse cursor in screenshot" = "Mauszeiger im Screenshot aufnehmen";

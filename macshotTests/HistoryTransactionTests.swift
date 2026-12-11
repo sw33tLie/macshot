@@ -295,7 +295,9 @@ final class HistoryTransactionTests: XCTestCase {
         let raw = ImageProbe.solidImage(width: 16, height: 16)
         let annotations = [annotation()]
         let snapshot = try HistoryImageSnapshot(image: image, rawImage: raw, annotations: annotations, editState: nil)
-        XCTAssertEqual(snapshot.retainedBytes, 32 * 32 * 4 + 16 * 16 * 4 + (snapshot.annotations?.count ?? 0))
+        let pixelBytes = 4 * (32 * 32 + 16 * 16)
+        let annotationBytes = snapshot.annotations?.count ?? 0
+        XCTAssertEqual(snapshot.retainedBytes, pixelBytes + annotationBytes)
         let history = ScreenshotHistory(directory: directory, writeQueue: queue, maximumPendingBytes: 1_024)
         queue.suspend()
         let first = history.add(image: image, rawImage: raw, annotations: annotations)

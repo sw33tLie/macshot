@@ -192,7 +192,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Clicar numa janela  ·  Arrastar para área personalizada  ·  F para ecrã inteiro";
+"Click a window  ·  Drag for custom area" = "Clicar numa janela  ·  Arrastar para área personalizada";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Clicar num elemento  ·  Arrastar para área personalizada  ·  F para ecrã inteiro";
+"Click an element  ·  Drag for custom area" = "Clicar num elemento  ·  Arrastar para área personalizada";
 "Drag to select  ·  Click for full screen" = "Arrastar para selecionar  ·  Clicar para ecrã inteiro";
 "Release to annotate and edit" = "Soltar para anotar e editar";
 "Release to finish" = "Soltar para concluir";
@@ -241,6 +243,14 @@
 "Launch at login" = "Iniciar ao arrancar";
 "Show snap alignment guides" = "Mostrar guias de alinhamento";
 "Snap selection edges to image boundaries" = "Ajustar as margens da seleção aos limites da imagem";
+"Show capture crosshair" = "Mostrar linhas em cruz durante a captura";
+"Theme color" = "Cor do tema";
+"Opacity:" = "Opacidade:";
+"Line width (pt):" = "Espessura da linha (pt):";
+"Exit capture without annotations" = "Sair da captura se não houver anotações";
+"Auto-trim selection on mouse release" = "Recortar automaticamente a seleção ao soltar o botão do rato";
+"Auto-trim padding (px):" = "Margem após o recorte automático (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Mantenha premida a tecla Opção ao soltar o botão do rato para conservar a seleção original.";
 "Enhance browser and Electron element snapping" = "Melhorar ajuste de elementos de navegador e Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Constrói a árvore de acessibilidade da aplicação alvo no modo Elemento. Desative se um navegador ou aplicação Electron ficar lento ou tiver problemas de entrada.";
 "Capture mouse cursor in screenshot" = "Capturar cursor do rato na captura de ecrã";

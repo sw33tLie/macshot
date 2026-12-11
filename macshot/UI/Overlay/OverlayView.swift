@@ -12,6 +12,7 @@ protocol OverlayViewDelegate: AnyObject {
     func overlayViewDidRequestSaveAs()
     func overlayViewDidRequestPin()
     func overlayViewDidRequestOCR()
+    func overlayViewDidRequestCancelOCR()
     func overlayViewDidRequestQuickSave()
     func overlayViewDidRequestFileSave()
     func overlayViewDidRequestUpload()
@@ -38,6 +39,7 @@ protocol OverlayViewDelegate: AnyObject {
 
 extension OverlayViewDelegate {
     func overlayViewDidRequestRestoreLastSelection() {}
+    func overlayViewDidRequestCancelOCR() {}
     /// ⌘C during scroll capture: stop and put the stitched image on the
     /// clipboard whatever the capture mode. Plain Stop by default.
     func overlayViewDidRequestCopyScrollCapture() { overlayViewDidRequestStopScrollCapture() }
@@ -117,6 +119,7 @@ class OverlayView: NSView {
 
     var screenshotImage: NSImage? {
         didSet {
+            finishAutoTrimPresentation()
             cachedCompositedImage = nil
             cachedEffectsScreenshot = nil
             cachedOpaqueRect = nil
@@ -156,8 +159,16 @@ class OverlayView: NSView {
     }
     var captureSourceImage: NSImage?
     var externalScreenshotPreviewUpdater: ((CGImage?) -> Void)?
+    var updateCaptureAlignmentGuides: ((NSPoint?) -> Void)?
+    private var mouseTrackingArea: NSTrackingArea?
+    var startAutoTrimPresentation: ((_ from: NSRect, _ to: NSRect, _ dimOutside: Bool,
+                                     _ completion: @escaping () -> Void) -> Void)?
+    var stopAutoTrimPresentation: (() -> Void)?
     var usesExternalScreenshotPreview = false {
-        didSet { needsDisplay = true }
+        didSet {
+            if !usesExternalScreenshotPreview { finishAutoTrimPresentation() }
+            needsDisplay = true
+        }
     }
 
     // State
@@ -174,6 +185,7 @@ class OverlayView: NSView {
             if oldValue == .idle && state != .idle {
                 moveModeEnabledForCapture = OverlayView.startCapturesInMoveModeSetting
             }
+            if state == .selected { updateCaptureAlignmentGuides?(nil) }
         }
     }
 
@@ -187,9 +199,20 @@ class OverlayView: NSView {
     var zoomAnchorView: NSPoint = .zero
 
     // Selection
-    private(set) var selectionRect: NSRect = .zero
+    private(set) var selectionRect: NSRect = .zero {
+        didSet {
+            if isPresentingAutoTrim && selectionRect != oldValue { finishAutoTrimPresentation() }
+        }
+    }
+    private(set) var isPresentingAutoTrim = false
     /// Selection rect from another overlay (in this view's local coords), drawn during cross-screen drag.
-    var remoteSelectionRect: NSRect = .zero
+    var remoteSelectionRect: NSRect = .zero {
+        didSet {
+            if oldValue.isEmpty && !remoteSelectionRect.isEmpty {
+                updateCaptureAlignmentGuides?(nil)
+            }
+        }
+    }
     /// The full (unclipped) remote selection in this view's local coords — used for resize anchor calculation.
     var remoteSelectionFullRect: NSRect = .zero
     private var isResizingRemoteSelection: Bool = false
@@ -208,6 +231,8 @@ class OverlayView: NSView {
     private var resizeHandle: ResizeHandle = .none
     private var dragOffset: NSPoint = .zero
     private var lastDragPoint: NSPoint?  // for shift constraint on flagsChanged
+    private var selectionUsesShiftConstraint = false
+    private var heldAutoTrimKeys: Set<UInt16> = []
     private var spaceRepositioning: Bool = false  // Space held during drag to reposition
     private var spaceRepositionLast: NSPoint = .zero  // last mouse position when space reposition started
 
@@ -263,6 +288,8 @@ class OverlayView: NSView {
     private var currentAnnotation: Annotation?
     /// Whether the user is actively drawing/dragging a new annotation.
     var isActivelyDrawing: Bool { currentAnnotation != nil }
+    var hasAnnotationWork: Bool { !annotations.isEmpty || isActivelyDrawing || textEditView != nil }
+    var sessionHasAnnotationWork: (() -> Bool)?
 
     // MARK: - Tool handlers
     private lazy var toolHandlers: [AnnotationTool: AnnotationToolHandler] = {
@@ -738,16 +765,18 @@ class OverlayView: NSView {
     var translateEnabled: Bool = false
 
     /// Set while OCR runs on the selection. Shows a spinner over the selection
-    /// and holds every input except Escape, so a click, double-click or Return
+    /// and holds input except for cancellation, so a click, double-click or Return
     /// can't turn the OCR capture into an ordinary screenshot while Vision works.
     var isRecognizingText: Bool = false {
         didSet {
             guard isRecognizingText != oldValue else { return }
             if isRecognizingText { showToolbars = false }
-            updateRecognitionIndicator()
+            updateSelectionProgressIndicator()
         }
     }
-    private var recognitionIndicator: NSView?
+    private var autoTrimTask: Task<Void, Never>?
+    private var isProcessingSelection: Bool { isRecognizingText || autoTrimTask != nil }
+    private var selectionProgressIndicator: NSView?
 
     // Crop tool state
     private var isCropDragging: Bool = false
@@ -1212,10 +1241,6 @@ class OverlayView: NSView {
         super.viewDidMoveToWindow()
         window?.makeFirstResponder(self)
         window?.acceptsMouseMovedEvents = true
-        let area = NSTrackingArea(
-            rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect],
-            owner: self, userInfo: nil)
-        addTrackingArea(area)
 
         // Don't run the initial snap query here — it fires before the screenshot
         // arrives (async capture). The snap query is triggered when screenshotImage
@@ -1231,6 +1256,16 @@ class OverlayView: NSView {
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleToolbarColorsChanged),
             name: .toolbarColorsDidChange, object: nil)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let mouseTrackingArea { removeTrackingArea(mouseTrackingArea) }
+        let area = NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self, userInfo: nil)
+        addTrackingArea(area)
+        mouseTrackingArea = area
     }
 
     @objc private func handleToolbarColorsChanged() {
@@ -1263,6 +1298,7 @@ class OverlayView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if state == .idle { updateCaptureAlignment(at: point) }
 
         // Anchored selection (right-click in idle → track cursor without
         // holding a button). Shares all modifier behaviour with drag-based
@@ -1641,8 +1677,8 @@ class OverlayView: NSView {
     // MARK: - Hit Testing
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        // While OCR runs, no subview (toolbar, resolution box) takes a click.
-        if isRecognizingText {
+        // While processing the selection, no toolbar subview takes a click.
+        if isProcessingSelection {
             return frame.contains(point) ? self : nil
         }
         // Let real NSView subviews (toolbar strips, options row) handle their own events.
@@ -1918,7 +1954,7 @@ class OverlayView: NSView {
                 if !usesExternalScreenshotPreview {
                     image.draw(in: bounds, from: .zero, operation: .copy, fraction: 1.0)
                 }
-                if !selectionOutsideShadowDisabled {
+                if !selectionOutsideShadowDisabled && !isPresentingAutoTrim {
                     NSColor.black.withAlphaComponent(0.45).setFill()
                     NSBezierPath(rect: bounds).fill()
                 }
@@ -1986,7 +2022,7 @@ class OverlayView: NSView {
 
             // Draw screenshot clipped to selection (image never bleeds outside).
             // In editor mode this is already handled by the detached draw block above.
-            if shouldClipSelectionImage() {
+            if shouldClipSelectionImage() && !isPresentingAutoTrim {
                 context.saveGraphicsState()
                 NSBezierPath(rect: selectionRect).setClip()
                 if !isScrollCapturing, !isRecording, usesExternalScreenshotPreview, zoomLevel == 1 {
@@ -2310,7 +2346,7 @@ class OverlayView: NSView {
 
             // Selection border — hidden in editor mode and when beautify/effects preview is active,
             // red during scroll capture, purple otherwise
-            if shouldDrawSelectionBorder()
+            if shouldDrawSelectionBorder() && !isPresentingAutoTrim
                 && !showBeautifyPreview && !showEffectsPreview
             {
                 let borderPath = NSBezierPath(rect: selectionRect)
@@ -2323,7 +2359,7 @@ class OverlayView: NSView {
             // called from layout/selection changes — not drawn here.
 
             // Resize handles (drawn even in recording setup mode, but not during scroll capture)
-            if state == .selected && !isEditorMode && !isScrollCapturing {
+            if state == .selected && !isEditorMode && !isScrollCapturing && !isPresentingAutoTrim {
                 drawResizeHandles()
             }
 
@@ -2508,15 +2544,24 @@ class OverlayView: NSView {
             : NSColor.black.withAlphaComponent(0.65)
     }
 
+    private var reservesCaptureExitKey: Bool { !isEditorMode && !isRecording && !isScrollCapturing }
+
+    var canSelectFullScreenWithF: Bool {
+        snapMode != .off && ToolShortcutManager.isAvailableBeforeSelection(
+            "f", allowsAutoTrim: isOrdinaryAreaCapture, reservesCaptureExit: reservesCaptureExitKey)
+    }
+
     private func drawIdleHelperText() {
         let line1: String
         let line3state: String
         switch snapMode {
         case .window:
-            line1 = L("Click a window  ·  Drag for custom area  ·  F for full screen")
+            line1 = canSelectFullScreenWithF ? L("Click a window  ·  Drag for custom area  ·  F for full screen")
+                : L("Click a window  ·  Drag for custom area")
             line3state = L("WINDOW")
         case .element:
-            line1 = L("Click an element  ·  Drag for custom area  ·  F for full screen")
+            line1 = canSelectFullScreenWithF ? L("Click an element  ·  Drag for custom area  ·  F for full screen")
+                : L("Click an element  ·  Drag for custom area")
             line3state = L("ELEMENT")
         case .off:
             line1 = L("Drag to select  ·  Click for full screen")
@@ -2967,7 +3012,7 @@ class OverlayView: NSView {
             self?.refreshResolutionAndToolbarLayout()  // re-display W/H in the new unit
         }
         view.showsAutoAdjustButton = !isEditorMode
-        view.autoAdjustShortcut = ToolShortcutManager.tooltipShortcut(for: .adjustSelection)
+        view.autoAdjustShortcut = toolbarShortcut(for: .adjustSelection)
         view.onAutoAdjust = { [weak self] in
             PopoverHelper.dismiss()
             self?.autoAdjustSelection()
@@ -5620,7 +5665,7 @@ class OverlayView: NSView {
             beautifyEnabled: beautifyEnabled, beautifyStyleIndex: beautifyStyleIndex,
             hasAnnotations: movableAnnotations, translateEnabled: translateEnabled,
             isRecording: isRecording,
-            isEditorMode: isEditorMode)
+            isEditorMode: isEditorMode, showsAutoTrim: isOrdinaryAreaCapture)
         if startsInSelectionMoveMode {
             for i in rightButtons.indices {
                 if case .moveSelection = rightButtons[i].action {
@@ -6077,11 +6122,13 @@ class OverlayView: NSView {
     // MARK: - Mouse Events
 
     override func mouseDown(with event: NSEvent) {
-        if isRecognizingText { return }
+        if isProcessingSelection { return }
+        finishAutoTrimPresentation()
         // A second click whose mouse-up never arrived (window ordered out
         // mid-press) must not turn the next press into a copy.
         pendingDoubleClickCopy = nil
         let point = convert(event.locationInWindow, from: nil)
+        if state == .idle { updateCaptureAlignment(at: point) }
         justDismissedTextEditor = false  // reset per click; set below if we commit one
 
         // Anchored selection commit: a left-click while the right-click-
@@ -6358,7 +6405,7 @@ class OverlayView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if isRecognizingText { return }
+        if isProcessingSelection { return }
         let point = convert(event.locationInWindow, from: nil)
         if let pending = pendingDoubleClickCopy {
             guard hypot(point.x - pending.point.x, point.y - pending.point.y) > 3 else { return }
@@ -7025,7 +7072,7 @@ class OverlayView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if isRecognizingText { return }
+        if isProcessingSelection { return }
         lastMouseUpAt = event.timestamp
         if pendingDoubleClickCopy != nil {
             pendingDoubleClickCopy = nil
@@ -7118,7 +7165,7 @@ class OverlayView: NSView {
         lastDragPoint = nil
         switch state {
         case .selecting:
-            finishSelection()
+            finishSelection(modifiers: event.modifierFlags)
 
         case .selected:
             if isLassoSelecting {
@@ -7301,16 +7348,16 @@ class OverlayView: NSView {
         return true
     }
 
-    private func finishSelection() {
+    private func finishSelection(modifiers: NSEvent.ModifierFlags) {
+        updateCaptureAlignmentGuides?(nil)
         let opensEditor = UserDefaults.standard.bool(forKey: "openEditorAfterSelection")
             && !autoEnterRecordingMode && !autoOCRMode && !autoTranslateOverlayMode
             && !autoQuickSaveMode && !autoScrollCaptureMode && !autoConfirmMode
         if selectionRect.width > 5 || selectionRect.height > 5 {
-            // Real drag — use drawn rect as-is
-            state = .selected
-            applyPreSelectionLockAfterSelection()
-            if !hasPendingSelectionAction && !opensEditor { showToolbars = true }
-            overlayDelegate?.overlayViewDidFinishSelection(selectionRect)
+            if !startAutoTrim(modifiers: modifiers, opensEditor: opensEditor) {
+                finishDraggedSelection(opensEditor: opensEditor)
+            }
+            return
         } else if snapMode != .off, let snapRect = hoveredSnapRect, !snapRect.isEmpty {
             // Click (no drag) with snap on — select the hovered target.
             selectionRect = snapRect
@@ -7338,6 +7385,91 @@ class OverlayView: NSView {
             if !hasPendingSelectionAction && !opensEditor { showToolbars = true }
             overlayDelegate?.overlayViewDidFinishSelection(selectionRect)
         }
+        completeSelection(opensEditor: opensEditor)
+    }
+
+    private func finishDraggedSelection(opensEditor: Bool) {
+        state = .selected
+        applyPreSelectionLockAfterSelection()
+        if !hasPendingSelectionAction && !opensEditor { showToolbars = true }
+        overlayDelegate?.overlayViewDidFinishSelection(selectionRect)
+        completeSelection(opensEditor: opensEditor)
+    }
+
+    private func startAutoTrim(modifiers: NSEvent.ModifierFlags, opensEditor: Bool) -> Bool {
+        guard UserDefaults.standard.bool(forKey: SelectionAutoTrim.enabledKey),
+              isOrdinaryAreaCapture,
+              !selectionUsesShiftConstraint, modifiers.intersection([.option, .shift]).isEmpty,
+              case .freeform = activePreSelectionPreset,
+              let source = captureSourceImage ?? screenshotImage,
+              source.size.width > 0,
+              let image = source.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        else { return false }
+
+        let original = selectionRect
+        let drawRect = captureDrawRect
+        let pixelSelection = pixelSnapped(original, scale: CGFloat(image.width) / source.size.width)
+        guard drawRect.contains(original), drawRect.contains(pixelSelection) else { return false }
+        let imageGeneration = boundarySnapBuildGeneration
+        let paddingPixels = SelectionAutoTrim.paddingPixels
+        let worker = Task.detached(priority: .userInitiated) {
+            SelectionAutoTrim.adjustedSelection(in: image, drawRect: drawRect, selection: pixelSelection,
+                                                paddingPixels: paddingPixels,
+                                                isCancelled: { Task.isCancelled })
+        }
+        autoTrimTask = Task { [weak self] in
+            let result = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.autoTrimTask = nil
+            self.updateSelectionProgressIndicator()
+            guard self.state == .selecting, self.selectionRect == original else { return }
+            let trim = self.boundarySnapBuildGeneration == imageGeneration
+                && self.captureDrawRect == drawRect ? result : nil
+            if let trim, original != trim {
+                self.selectionRect = trim
+                self.overlayDelegate?.overlayViewSelectionDidChange(trim)
+            }
+            self.finishDraggedSelection(opensEditor: opensEditor)
+            if !opensEditor, let trim, trim != original {
+                self.animateAutoTrim(from: original, to: trim)
+            }
+        }
+        updateSelectionProgressIndicator()
+        return true
+    }
+
+    private func cancelAutoTrim() {
+        finishAutoTrimPresentation()
+        updateCaptureAlignmentGuides?(nil)
+        guard let autoTrimTask else { return }
+        autoTrimTask.cancel()
+        self.autoTrimTask = nil
+        updateSelectionProgressIndicator()
+    }
+
+    private func animateAutoTrim(from original: NSRect, to target: NSRect) {
+        guard usesExternalScreenshotPreview, !beautifyEnabled, !effectsActive,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let startAutoTrimPresentation else { return }
+        isPresentingAutoTrim = true
+        needsDisplay = true
+        startAutoTrimPresentation(original, target, !selectionOutsideShadowDisabled) { [weak self] in
+            self?.finishAutoTrimPresentation()
+        }
+    }
+
+    func finishAutoTrimPresentation() {
+        guard isPresentingAutoTrim else { return }
+        isPresentingAutoTrim = false
+        needsDisplay = true
+        stopAutoTrimPresentation?()
+    }
+
+    private func completeSelection(opensEditor: Bool) {
         hoveredSnapRect = nil
         // Update cursor to match the selected tool (replaces resize cursor from dragging)
         if let win = window {
@@ -7355,6 +7487,31 @@ class OverlayView: NSView {
     /// Add Capture) will act on the selection itself, so the toolbars stay hidden.
     private var hasPendingSelectionAction: Bool {
         autoOCRMode || autoQuickSaveMode || autoScrollCaptureMode || autoConfirmMode
+    }
+
+    private var isOrdinaryAreaCapture: Bool {
+        !isEditorMode && !isRecording && !isScrollCapturing && !hasPendingSelectionAction
+            && !autoEnterRecordingMode && !autoTranslateOverlayMode
+    }
+
+    func showCaptureAlignmentAtCursor() {
+        guard let window else { return }
+        updateCaptureAlignment(at: convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        updateCaptureAlignment(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        updateCaptureAlignmentGuides?(nil)
+    }
+
+    private func updateCaptureAlignment(at point: NSPoint) {
+        guard let updateCaptureAlignmentGuides else { return }
+        let isAiming = state != .selected && remoteSelectionRect.isEmpty
+            && !isProcessingSelection && isOrdinaryAreaCapture
+        updateCaptureAlignmentGuides(isAiming && bounds.contains(point) ? point : nil)
     }
 
     /// Run the one-shot action the capture entry point asked for. Every way of
@@ -7400,15 +7557,15 @@ class OverlayView: NSView {
         }
     }
 
-    /// Spinner centered on the selection while `isRecognizingText` is set.
-    private func updateRecognitionIndicator() {
-        guard isRecognizingText else {
-            recognitionIndicator?.removeFromSuperview()
-            recognitionIndicator = nil
+    /// Spinner centered on the selection while its pixels are being analyzed.
+    private func updateSelectionProgressIndicator() {
+        guard isProcessingSelection else {
+            selectionProgressIndicator?.removeFromSuperview()
+            selectionProgressIndicator = nil
             return
         }
         let side: CGFloat = 56
-        let container = recognitionIndicator ?? {
+        let container = selectionProgressIndicator ?? {
             let view = NSView(frame: NSRect(x: 0, y: 0, width: side, height: side))
             view.wantsLayer = true
             view.layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.85).cgColor
@@ -7421,7 +7578,7 @@ class OverlayView: NSView {
             spinner.startAnimation(nil)
             view.addSubview(spinner)
             addSubview(view)
-            recognitionIndicator = view
+            selectionProgressIndicator = view
             return view
         }()
         let area = selectionRect.width >= side && selectionRect.height >= side ? selectionRect : bounds
@@ -7445,6 +7602,8 @@ class OverlayView: NSView {
     /// identical geometry.
     private func updateSelectionRect(to point: NSPoint, shiftHeld: Bool,
                                      modifiers: NSEvent.ModifierFlags = []) {
+        updateCaptureAlignment(at: point)
+        selectionUsesShiftConstraint = shiftHeld
         var point = point
         if spaceRepositioning {
             let dx = point.x - spaceRepositionLast.x
@@ -7588,8 +7747,10 @@ class OverlayView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        if isRecognizingText { return }
+        if isProcessingSelection { return }
+        finishAutoTrimPresentation()
         let point = convert(event.locationInWindow, from: nil)
+        if state == .idle { updateCaptureAlignment(at: point) }
 
         // Text Fill/Outline color picking handled by ToolOptionsRowView
 
@@ -7663,7 +7824,7 @@ class OverlayView: NSView {
     }
 
     override func rightMouseDragged(with event: NSEvent) {
-        if isRecognizingText { return }
+        if isProcessingSelection { return }
         if colorWheel.isVisible {
             let point = convert(event.locationInWindow, from: nil)
             colorWheel.updateHover(at: point)
@@ -7673,7 +7834,7 @@ class OverlayView: NSView {
     }
 
     override func rightMouseUp(with event: NSEvent) {
-        if isRecognizingText { return }
+        if isProcessingSelection { return }
         if colorWheel.isVisible && !colorWheel.isSticky {
             if colorWheel.hoveredColor != nil {
                 // User dragged to a color — pick it and dismiss
@@ -7785,6 +7946,7 @@ class OverlayView: NSView {
     // MARK: - Middle Mouse (toggle move mode)
 
     override func otherMouseDown(with event: NSEvent) {
+        finishAutoTrimPresentation()
         // Middle mouse: no action (previously toggled select tool)
     }
 
@@ -8145,11 +8307,18 @@ class OverlayView: NSView {
         needsDisplay = true
     }
 
+    func toolbarShortcut(for action: ToolbarButtonAction) -> String? {
+        if isRecording {
+            // Recording setup handles Move directly, before normal tool-key dispatch.
+            guard action == .moveSelection, !ToolShortcutManager.key(for: .moveSelection).isEmpty else { return nil }
+            return ToolShortcutManager.displayString(for: .moveSelection)
+        }
+        return ToolShortcutManager.tooltipShortcut(for: action, reservesCaptureExit: reservesCaptureExitKey)
+    }
+
     private func toolbarTooltipText(for action: ToolbarButtonAction, base: String?) -> String? {
         guard let base, !base.isEmpty else { return base }
-        guard tooltipShortcutDisplayEnabled,
-              let shortcut = ToolShortcutManager.tooltipShortcut(for: action)
-        else { return base }
+        guard tooltipShortcutDisplayEnabled, let shortcut = toolbarShortcut(for: action) else { return base }
         return "\(base) (\(shortcut))"
     }
 
@@ -8190,6 +8359,9 @@ class OverlayView: NSView {
               !modifiers.contains(.option),
               !modifiers.contains(.control) else { return false }
         let shortcut = ToolShortcutManager.key(for: action).lowercased()
+        if shortcut == ToolShortcutManager.escapeKey || event.keyCode == 53 {
+            return shortcut == ToolShortcutManager.escapeKey && event.keyCode == 53
+        }
         return !shortcut.isEmpty && KeyboardShortcutMatcher.toolCharacters(for: event).contains(shortcut)
     }
 
@@ -8749,6 +8921,7 @@ class OverlayView: NSView {
     }
 
     func handleToolbarAction(_ action: ToolbarButtonAction, mousePoint: NSPoint = .zero) {
+        finishAutoTrimPresentation()
         switch action {
         case .tool(let tool):
             commitTextFieldIfNeeded()
@@ -8771,6 +8944,20 @@ class OverlayView: NSView {
             break
         case .adjustSelection:
             autoAdjustSelection()
+        case .toggleAutoTrim:
+            let defaults = UserDefaults.standard
+            let enabled = !defaults.bool(forKey: SelectionAutoTrim.enabledKey)
+            defaults.set(enabled, forKey: SelectionAutoTrim.enabledKey)
+            let label = ToolShortcutManager.Action.toggleAutoTrim.label
+            let status = enabled ? L("On") : L("Off")
+            showOverlayError("\(label) · \(status)", isError: false)
+        case .autoTrimPadding:
+            guard state != .selecting, !isActivelyDrawing else { return }
+            endKeyboardMoveSelection()
+            commitTextFieldIfNeeded()
+            let anchor = rightStripView?.buttonViews.first { if case .autoTrimPadding = $0.action { return true }; return false }
+            showAutoTrimPaddingPopover(anchorView: showToolbars ? anchor : nil)
+            return
         case .moveSelection:
             guard let win = window else { break }
             isToolbarMoveDragActive = true
@@ -9260,17 +9447,7 @@ class OverlayView: NSView {
                 needsDisplay = true
                 // If double-click, immediately enter edit mode
                 if let event = NSApp.currentEvent, event.clickCount >= 2 {
-                    textEditor.editingAnnotation = existingAnn
-                    textEditor.restoreState(from: existingAnn)
-                    if let idx = annotations.firstIndex(where: { $0 === existingAnn }) {
-                        annotations.remove(at: idx)
-                        selectedAnnotation = nil
-                    }
-                    showTextField(
-                        at: existingAnn.textDrawRect.origin,
-                        existingText: existingAnn.attributedText,
-                        existingFrame: existingAnn.textDrawRect)
-                    cachedCompositedImage = nil
+                    editTextAnnotation(existingAnn)
                 }
             } else if !justDismissedTextEditor {
                 // Click on empty space → new text annotation, immediately enter
@@ -9378,15 +9555,7 @@ class OverlayView: NSView {
         }
         // Check edit button (text annotations only)
         if selected.tool == .text && annotationEditButtonRect != .zero && annotationEditButtonRect.contains(point) {
-            textEditor.restoreState(from: selected)
-            if let idx = annotations.firstIndex(where: { $0 === selected }) {
-                annotations.remove(at: idx)
-                selectedAnnotation = nil
-            }
-            showTextField(
-                at: selected.textDrawRect.origin, existingText: selected.attributedText,
-                existingFrame: selected.textDrawRect)
-            needsDisplay = true
+            editTextAnnotation(selected)
             return true
         }
         // Check delete button
@@ -9403,16 +9572,7 @@ class OverlayView: NSView {
         // Double-click on text annotation — enter edit mode
         if selected.tool == .text && selected.hitTest(point: point) {
             if let event = NSApp.currentEvent, event.clickCount >= 2 {
-                textEditor.editingAnnotation = selected
-                textEditor.restoreState(from: selected)
-                if let idx = annotations.firstIndex(where: { $0 === selected }) {
-                    annotations.remove(at: idx)
-                    selectedAnnotation = nil
-                }
-                showTextField(
-                    at: selected.textDrawRect.origin, existingText: selected.attributedText,
-                    existingFrame: selected.textDrawRect)
-                cachedCompositedImage = nil
+                editTextAnnotation(selected)
                 return true
             }
         }
@@ -9450,6 +9610,17 @@ class OverlayView: NSView {
 
     // MARK: - Text Field
 
+    func editTextAnnotation(_ annotation: Annotation) {
+        guard let index = annotations.firstIndex(where: { $0 === annotation }) else { return }
+        textEditor.restoreState(from: annotation)
+        annotations.remove(at: index)
+        selectedAnnotation = nil
+        showTextField(
+            at: annotation.textDrawRect.origin, existingText: annotation.attributedText,
+            existingFrame: annotation.textDrawRect)
+        textEditor.editingAnnotation = (annotation, index)
+    }
+
     private func showTextField(
         at point: NSPoint, existingText: NSAttributedString? = nil, existingFrame: NSRect = .zero
     ) {
@@ -9468,6 +9639,14 @@ class OverlayView: NSView {
         window?.makeFirstResponder(self)
         rebuildToolbarLayout()
         needsDisplay = true
+    }
+
+    private func finishTextEditingOnEscape() {
+        if textEditor.editingAnnotation != nil {
+            cancelTextEditing()
+        } else {
+            commitTextFieldIfNeeded()
+        }
     }
 
     private func toggleInputMonitoredRecordingOverlay(forKey key: String) {
@@ -9697,7 +9876,10 @@ class OverlayView: NSView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if isRecognizingText { return true }
+        if isProcessingSelection {
+            return event.keyCode != 53 && (isEditorMode || !eventMatchesToolShortcut(event, action: .exitUnannotatedCapture))
+        }
+        finishAutoTrimPresentation()
         // Typing in a popover's text field over this canvas (hex color code,
         // emoji search): its shortcuts belong to that field, not the capture.
         if ForeignTextEditing.isActive(outside: window) {
@@ -9789,10 +9971,57 @@ class OverlayView: NSView {
         return super.performKeyEquivalent(with: event)
     }
 
+    private func handleToolShortcut(_ action: ToolbarButtonAction, event: NSEvent) -> Bool {
+        switch action {
+        case .toggleAutoTrim, .autoTrimPadding:
+            guard isOrdinaryAreaCapture else { return false }
+            if !event.isARepeat {
+                heldAutoTrimKeys.insert(event.keyCode)
+                handleToolbarAction(action)
+            }
+            return true
+        default:
+            break
+        }
+
+        guard state == .selected else { return false }
+        switch action {
+        case .moveSelection:
+            if !isKeyboardMoveSelectionActive { _ = startKeyboardMoveSelection() }
+        case .detach:
+            if shouldAllowDetach() { handleToolbarAction(action) }
+        case .pin, .scrollCapture:
+            if !isEditorMode { handleToolbarAction(action) }
+        default:
+            handleToolbarAction(action)
+        }
+        return true
+    }
+
+    @discardableResult
+    private func exitCaptureIfUnannotated() -> Bool {
+        // A keyboard exit dismisses every screen, including any in-progress text or drawing.
+        guard !hasAnnotationWork, sessionHasAnnotationWork?() != true else { return false }
+        if autoTrimTask != nil { cancelAutoTrim() }
+        overlayDelegate?.overlayViewDidCancel()
+        return true
+    }
+
     override func keyDown(with event: NSEvent) {
-        if isRecognizingText {
-            if event.keyCode == 53 {  // Escape abandons the OCR run
-                overlayDelegate?.overlayViewDidCancel()
+        // A held trim key can resolve to a different tool after mouse-up.
+        if event.isARepeat {
+            if heldAutoTrimKeys.contains(event.keyCode) { return }
+        } else {
+            heldAutoTrimKeys.remove(event.keyCode) // Key-up may have gone to a popover.
+        }
+        finishAutoTrimPresentation()
+        if isProcessingSelection {
+            guard !event.isARepeat else { return }
+            let isEscape = event.keyCode == 53
+            let isExitKey = isEditorMode ? isEscape : eventMatchesToolShortcut(event, action: .exitUnannotatedCapture)
+            if isExitKey && exitCaptureIfUnannotated() { return }
+            if isEscape && isRecognizingText {
+                overlayDelegate?.overlayViewDidRequestCancelOCR()
             }
             return
         }
@@ -9808,53 +10037,9 @@ class OverlayView: NSView {
             return
         }
 
-        // Character-based so the shortcut follows QWERTZ/AZERTY/Dvorak.
-        if state == .idle && snapMode != .off
-            && KeyboardShortcutMatcher.matches(event, character: "f", modifiers: [])
-        {
-            selectionRect = bounds
-            state = .selected
-            hoveredSnapRect = nil
-            if !hasPendingSelectionAction { showToolbars = true }
-            overlayDelegate?.overlayViewDidFinishSelection(selectionRect)
-            runPendingSelectionActions()
-            needsDisplay = true
-            return
-        }
-
-        // R restores the previous capture region while the overlay is still
-        // waiting for a selection. Once selected, R keeps its normal Rectangle
-        // tool shortcut behavior.
-        if state == .idle, !isEditorMode, textEditView == nil,
-           KeyboardShortcutMatcher.matches(event, character: "r", modifiers: []) {
-            overlayDelegate?.overlayViewDidRequestRestoreLastSelection()
-            return
-        }
-
-        // Arrow keys nudge the selected annotations: 1 pt, or 10 pt with Shift.
-        if (123...126).contains(event.keyCode), state == .selected, textEditView == nil,
-           !selectedAnnotations.isEmpty, !isDraggingAnnotation, !isResizingAnnotation, !isRotatingAnnotation,
-           KeyboardShortcutMatcher.modifiers(in: event).subtracting(.shift).isEmpty {
-            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-            let delta: NSPoint
-            switch event.keyCode {
-            case 123: delta = NSPoint(x: -step, y: 0)
-            case 124: delta = NSPoint(x: step, y: 0)
-            case 125: delta = NSPoint(x: 0, y: -step)
-            default: delta = NSPoint(x: 0, y: step)
-            }
-            nudgeSelectedAnnotations(by: delta)
-            return
-        }
-
-        // Space: reposition shape/selection mid-drag (design tool convention).
-        // When it is not actionable, still consume it so key repeat never falls
-        // through to AppKit's "unhandled key" beep while the overlay is focused.
-        if event.keyCode == 49 && textEditView == nil
-            && !event.modifierFlags.contains(.command)
-            && !event.modifierFlags.contains(.option)
-            && !event.modifierFlags.contains(.control)
-        {
+        let isPlainSpace = event.keyCode == 49 && textEditView == nil
+            && KeyboardShortcutMatcher.modifiers(in: event).isDisjoint(with: [.command, .option, .control])
+        if isPlainSpace {
             // Swallow all repeats while repositioning to prevent system beep
             if spaceRepositioning { return }
 
@@ -9882,27 +10067,43 @@ class OverlayView: NSView {
                     return
                 }
             }
+        }
+
+        // Reserve the configured key on the capture canvas even when an annotation
+        // prevents exiting. A conflicting tool such as Pin must not close the capture.
+        if event.keyCode != 53, reservesCaptureExitKey, textEditView == nil,
+           eventMatchesToolShortcut(event, action: .exitUnannotatedCapture) {
+            if !event.isARepeat, !PopoverHelper.isVisible, !(colorWheel.isVisible && colorWheel.isSticky) {
+                exitCaptureIfUnannotated()
+            }
+            return
+        }
+
+        if isPlainSpace {
             // Space may be a user-configured action shortcut (Copy, Save, Pin, …).
             // The reposition feature only owns Space during an active drag, so an
             // idle press must go through the same dispatch as every other key (#292).
-            if !event.isARepeat, state == .selected,
-               let action = ToolShortcutManager.lookupAction(for: " ") {
-                switch action {
-                case .moveSelection:
-                    if !isKeyboardMoveSelectionActive {
-                        _ = startKeyboardMoveSelection()
-                    }
-                case .detach:
-                    if shouldAllowDetach() { handleToolbarAction(.detach) }
-                case .pin, .scrollCapture:
-                    if !isEditorMode { handleToolbarAction(action) }
-                default:
-                    handleToolbarAction(action)
-                }
-                return
+            if !event.isARepeat, let action = ToolShortcutManager.lookupAction(for: " ", hasSelection: state == .selected) {
+                _ = handleToolShortcut(action, event: event)
             }
             // Unbound Space is still consumed so key repeat never falls through
             // to AppKit's "unhandled key" beep while the overlay is focused.
+            return
+        }
+
+        // Arrow keys nudge the selected annotations: 1 pt, or 10 pt with Shift.
+        if (123...126).contains(event.keyCode), state == .selected, textEditView == nil,
+           !selectedAnnotations.isEmpty, !isDraggingAnnotation, !isResizingAnnotation, !isRotatingAnnotation,
+           KeyboardShortcutMatcher.modifiers(in: event).subtracting(.shift).isEmpty {
+            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+            let delta: NSPoint
+            switch event.keyCode {
+            case 123: delta = NSPoint(x: -step, y: 0)
+            case 124: delta = NSPoint(x: step, y: 0)
+            case 125: delta = NSPoint(x: 0, y: -step)
+            default: delta = NSPoint(x: 0, y: step)
+            }
+            nudgeSelectedAnnotations(by: delta)
             return
         }
 
@@ -9920,14 +10121,21 @@ class OverlayView: NSView {
                 colorWheel.dismiss()
                 needsDisplay = true
             } else if textEditView != nil {
-                cancelTextEditing()
+                finishTextEditingOnEscape()
             } else if PopoverHelper.isVisible {
                 PopoverHelper.dismiss()
             } else if !selectedAnnotations.isEmpty {
                 selectedAnnotations = []
                 needsDisplay = true
-            } else {
+            } else if isEditorMode {
                 overlayDelegate?.overlayViewDidCancel()
+            } else if !event.isARepeat {
+                // A one-shot selection has no Cancel button before it produces its output.
+                let needsCancelKey = (hasPendingSelectionAction || autoTranslateOverlayMode)
+                    && ToolShortcutManager.key(for: .exitUnannotatedCapture).isEmpty
+                if needsCancelKey || eventMatchesToolShortcut(event, action: .exitUnannotatedCapture) {
+                    exitCaptureIfUnannotated()
+                }
             }
         case 48:  // Tab
             if state == .idle {
@@ -9980,27 +10188,32 @@ class OverlayView: NSView {
                     }
                 }
             }
-            // Single-key tool shortcuts (only when selected, not editing text, no modifiers)
-            if state == .selected && textEditView == nil && !event.modifierFlags.contains(.command)
+            // Auto-trim can be toggled before mouse-up. Other tools require a selection.
+            let hasSelection = state == .selected
+            if (hasSelection || isOrdinaryAreaCapture)
+                && textEditView == nil && !event.modifierFlags.contains(.command)
                 && !event.modifierFlags.contains(.option) && !event.modifierFlags.contains(.control)
             {
                 let action = KeyboardShortcutMatcher.toolCharacters(for: event)
                     .lazy
-                    .compactMap { ToolShortcutManager.lookupAction(for: $0) }
+                    .compactMap { ToolShortcutManager.lookupAction(for: $0, hasSelection: hasSelection) }
                     .first
-                if let action {
-                    switch action {
-                    case .moveSelection:
-                        if !isKeyboardMoveSelectionActive {
-                            _ = startKeyboardMoveSelection()
-                        }
-                    case .detach:
-                        if shouldAllowDetach() { handleToolbarAction(.detach) }
-                    case .pin, .scrollCapture:
-                        if !isEditorMode { handleToolbarAction(action) }
-                    default:
-                        handleToolbarAction(action)
-                    }
+                if let action, handleToolShortcut(action, event: event) { return }
+            }
+            // Explicit auto-trim bindings take priority over idle F/R.
+            if state == .idle, textEditView == nil {
+                if canSelectFullScreenWithF, KeyboardShortcutMatcher.matches(event, character: "f", modifiers: []) {
+                    selectionRect = bounds
+                    state = .selected
+                    hoveredSnapRect = nil
+                    if !hasPendingSelectionAction { showToolbars = true }
+                    overlayDelegate?.overlayViewDidFinishSelection(selectionRect)
+                    runPendingSelectionActions()
+                    needsDisplay = true
+                    return
+                }
+                if !isEditorMode, KeyboardShortcutMatcher.matches(event, character: "r", modifiers: []) {
+                    overlayDelegate?.overlayViewDidRequestRestoreLastSelection()
                     return
                 }
             }
@@ -10063,6 +10276,7 @@ class OverlayView: NSView {
     }
 
     override func keyUp(with event: NSEvent) {
+        heldAutoTrimKeys.remove(event.keyCode)
         if isKeyboardMoveSelectionActive && eventEndsKeyboardMoveSelection(event) {
             endKeyboardMoveSelection()
             return
@@ -10669,6 +10883,7 @@ class OverlayView: NSView {
     }
 
     func applySelection(_ rect: NSRect) {
+        cancelAutoTrim()
         selectionRect = rect
         selectionStart = rect.origin
         state = .selected
@@ -10678,6 +10893,7 @@ class OverlayView: NSView {
     }
 
     func applyFullScreenSelection() {
+        cancelAutoTrim()
         selectionRect = bounds
         selectionStart = bounds.origin
         state = .selected
@@ -10687,6 +10903,7 @@ class OverlayView: NSView {
     }
 
     func clearSelection() {
+        cancelAutoTrim()
         state = .idle
         selectionRect = .zero
         remoteSelectionRect = .zero
@@ -10862,6 +11079,8 @@ class OverlayView: NSView {
     }
 
     func reset() {
+        heldAutoTrimKeys.removeAll()
+        cancelAutoTrim()
         state = .idle
         selectionRect = .zero
         selectionIsWindowSnap = false
@@ -10988,7 +11207,7 @@ extension OverlayView: NSTextViewDelegate {
             return true
         }
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-            cancelTextEditing()
+            finishTextEditingOnEscape()
             return true
         }
         return false

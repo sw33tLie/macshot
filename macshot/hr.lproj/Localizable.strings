@@ -208,7 +208,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Klikni prozor  ·  Povuci za područje  ·  F za cijeli zaslon";
+"Click a window  ·  Drag for custom area" = "Klikni prozor  ·  Povuci za područje";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Klikni element  ·  Povuci za područje  ·  F za cijeli zaslon";
+"Click an element  ·  Drag for custom area" = "Klikni element  ·  Povuci za područje";
 "Drag to select  ·  Click for full screen" = "Povuci za odabir  ·  Klikni za cijeli zaslon";
 "Release to annotate and edit" = "Pusti za označavanje i uređivanje";
 "Release to finish" = "Pusti za završetak";
@@ -257,6 +259,14 @@
 "Launch at login" = "Pokreni pri prijavi";
 "Show snap alignment guides" = "Prikaži vodilice za poravnanje";
 "Snap selection edges to image boundaries" = "Priveži rubove odabira uz granice slike";
+"Show capture crosshair" = "Prikaži križne vodilice pri snimanju";
+"Theme color" = "Boja teme";
+"Opacity:" = "Neprozirnost:";
+"Line width (pt):" = "Debljina crte (pt):";
+"Exit capture without annotations" = "Izađi iz snimanja ako nema oznaka";
+"Auto-trim selection on mouse release" = "Automatski obreži odabir pri otpuštanju tipke miša";
+"Auto-trim padding (px):" = "Margina nakon automatskog obrezivanja (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Drži tipku Option dok otpuštaš tipku miša kako bi zadržao izvorni odabir.";
 "Enhance browser and Electron element snapping" = "Poboljšaj hvatanje elemenata u pregledniku i Electron-u";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Izgrađuje stablo pristupačnosti ciljne aplikacije u načinu elemenata. Onemogućite ako preglednik ili Electron aplikacija postane spora ili ima problema s unosom.";
 "Capture mouse cursor in screenshot" = "Snimi kursor miša na snimci zaslona";

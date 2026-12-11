@@ -275,10 +275,48 @@ final class ToolShortcutTests: XCTestCase {
         }
     }
 
+    func testAutoTrimPaddingShortcutStartsUnboundAndCanBeSet() {
+        withDefaults([toolsKey: nil]) {
+            let action = ToolShortcutManager.Action.autoTrimPadding
+            XCTAssertEqual(ToolShortcutManager.key(for: action), "")
+            XCTAssertNil(ToolShortcutManager.tooltipShortcut(for: .autoTrimPadding))
+            ToolShortcutManager.setKey("j", for: action)
+            defer { ToolShortcutManager.setKey("", for: action) }
+            guard case .autoTrimPadding? = ToolShortcutManager.lookupAction(for: "j") else {
+                return XCTFail("The configured shortcut must open the auto-trim padding control")
+            }
+            XCTAssertEqual(ToolShortcutManager.tooltipShortcut(for: .autoTrimPadding), "j")
+        }
+    }
+
     func testDisplayStringsNameTheSpaceKey() {
         withDefaults([toolsKey: nil]) {
             XCTAssertEqual(ToolShortcutManager.displayString(for: .moveSelection), L("Space"))
             XCTAssertEqual(ToolShortcutManager.displayString(for: .pencil), "P")
+        }
+    }
+
+    func testCaptureExitMasksPinHintOnlyOnCaptureCanvas() {
+        defer { ToolShortcutManager.reloadBindings() }
+        withDefaults([toolsKey: nil]) {
+            ToolShortcutManager.setKey("f", for: .exitUnannotatedCapture)
+            XCTAssertFalse(ToolShortcutManager.isAvailableBeforeSelection("f", allowsAutoTrim: false, reservesCaptureExit: true))
+            XCTAssertNil(ToolShortcutManager.tooltipShortcut(for: .pin))
+            XCTAssertEqual(ToolShortcutManager.tooltipShortcut(for: .pin, reservesCaptureExit: false), "f")
+        }
+    }
+
+    func testUnannotatedCaptureExitCanRecordEscapeAndLayoutAwareKeys() {
+        let action = ToolShortcutManager.Action.exitUnannotatedCapture
+        withDefaults([toolsKey: nil]) {
+            let escape = TestKeyEvent.keyDown(characters: "\u{1b}", keyCode: TestKeyEvent.Code.escape)
+            XCTAssertEqual(ToolShortcutManager.displayString(for: action), "Esc")
+            XCTAssertEqual(ToolShortcutManager.recordableKey(for: action, event: escape), action.defaultKey)
+            XCTAssertNil(ToolShortcutManager.recordableKey(for: .pencil, event: escape))
+            let letter = TestKeyEvent.keyDown(characters: "q", keyCode: TestKeyEvent.Code.a)
+            XCTAssertEqual(ToolShortcutManager.recordableKey(for: action, event: letter), "q")
+            let chord = TestKeyEvent.keyDown(characters: "q", keyCode: TestKeyEvent.Code.a, modifiers: .command)
+            XCTAssertNil(ToolShortcutManager.recordableKey(for: action, event: chord))
         }
     }
 

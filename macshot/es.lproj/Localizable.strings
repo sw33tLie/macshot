@@ -192,7 +192,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Clic en una ventana  ·  Arrastra para área personalizada  ·  F para pantalla completa";
+"Click a window  ·  Drag for custom area" = "Clic en una ventana  ·  Arrastra para área personalizada";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Clic en un elemento  ·  Arrastra para área personalizada  ·  F para pantalla completa";
+"Click an element  ·  Drag for custom area" = "Clic en un elemento  ·  Arrastra para área personalizada";
 "Drag to select  ·  Click for full screen" = "Arrastra para seleccionar  ·  Clic para pantalla completa";
 "Release to annotate and edit" = "Suelta para anotar y editar";
 "Release to finish" = "Suelta para terminar";
@@ -240,6 +242,14 @@
 "Launch at login" = "Abrir al iniciar sesión";
 "Show snap alignment guides" = "Mostrar guías de alineación";
 "Snap selection edges to image boundaries" = "Ajustar los bordes de la selección a los límites de la imagen";
+"Show capture crosshair" = "Mostrar guías en cruz al capturar";
+"Theme color" = "Color del tema";
+"Opacity:" = "Opacidad:";
+"Line width (pt):" = "Grosor de línea (pt):";
+"Exit capture without annotations" = "Salir de la captura si no hay anotaciones";
+"Auto-trim selection on mouse release" = "Recortar la selección automáticamente al soltar el botón del ratón";
+"Auto-trim padding (px):" = "Margen tras el recorte automático (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Mantén pulsada la tecla Opción al soltar el botón del ratón para conservar la selección original.";
 "Enhance browser and Electron element snapping" = "Mejorar el ajuste de elementos de navegador y Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Construye el árbol de accesibilidad de la app objetivo en modo Elemento. Desactívalo si un navegador o app de Electron se vuelve lento o tiene problemas de entrada.";
 "Capture mouse cursor in screenshot" = "Capturar cursor del mouse en la captura";

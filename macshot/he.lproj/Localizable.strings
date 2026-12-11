@@ -187,6 +187,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "לחץ על חלון  ·  גרור לאזור מותאם  ·  F למסך מלא";
+"Click a window  ·  Drag for custom area" = "לחץ על חלון  ·  גרור לאזור מותאם";
 "Drag to select  ·  Click for full screen" = "גרור לבחירה  ·  לחץ למסך מלא";
 "Release to annotate and edit" = "שחרר להוספת הערות ועריכה";
 "Release to finish" = "שחרר לסיום";
@@ -197,6 +198,7 @@
 "OFF" = "כבוי";
 "  (Tab to toggle)" = "  (Tab להחלפה)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "לחץ על אלמנט  ·  גרור לאזור מותאם אישית  ·  F למסך מלא";
+"Click an element  ·  Drag for custom area" = "לחץ על אלמנט  ·  גרור לאזור מותאם אישית";
 "Snap mode: " = "מצב הצמדה: ";
 "WINDOW" = "חלון";
 "ELEMENT" = "אלמנט";
@@ -237,6 +239,14 @@
 "Launch at login" = "הפעל בהתחברות";
 "Show snap alignment guides" = "הצג קווי הצמדה";
 "Snap selection edges to image boundaries" = "הצמד את קצות הבחירה לגבולות התמונה";
+"Show capture crosshair" = "הצג קווי צלב בעת לכידה";
+"Theme color" = "צבע ערכת הנושא";
+"Opacity:" = "אטימות:";
+"Line width (pt):" = "עובי קו (pt):";
+"Exit capture without annotations" = "יציאה מהלכידה כשאין הערות";
+"Auto-trim selection on mouse release" = "חיתוך אוטומטי של שוליים ריקים בעת שחרור לחצן העכבר";
+"Auto-trim padding (px):" = "שוליים לאחר חיתוך אוטומטי (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "כדי לשמור על הבחירה המקורית, יש להחזיק את מקש Option לחוץ בעת שחרור לחצן העכבר.";
 "Capture mouse cursor in screenshot" = "לכוד סמן עכבר בצילום מסך";
 "Double-click selection to copy" = "לחיצה כפולה על הבחירה להעתקה";
 "Hide capture instructions" = "הסתר הוראות צילום";

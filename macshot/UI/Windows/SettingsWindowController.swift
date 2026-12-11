@@ -90,6 +90,14 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var historySizeStepper: NSStepper!
     private var snapGuidesCheckbox: NSButton!
     private var boundarySnapCheckbox: NSButton!
+    private var captureCrosshairCheckbox: NSButton!
+    private var captureCrosshairColorPopup: NSPopUpButton!
+    private var captureCrosshairColorWell: NSColorWell!
+    private var captureCrosshairOpacitySlider: NSSlider!
+    private var captureCrosshairOpacityLabel: NSTextField!
+    private var captureCrosshairWidthPopup: NSPopUpButton!
+    private var autoTrimSelectionCheckbox: NSButton!
+    private var autoTrimPaddingField: NSTextField!
     private var browserElementSnapCheckbox: NSButton!
     private var captureCursorCheckbox: NSButton!
     private var doubleClickToCopyCheckbox: NSButton!
@@ -283,6 +291,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
 
     private func showTab(id: String) {
         guard let container = tabContentContainer, let view = tabContentViews[id] else { return }
+        if id == "capture" { loadCaptureCrosshairSettings() }
         // Remove existing content
         for sub in container.subviews { sub.removeFromSuperview() }
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -762,6 +771,53 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
 
     // MARK: - Capture Tab
 
+    private func makeCaptureCrosshairRows() -> [NSView] {
+        captureCrosshairCheckbox = NSButton(
+            checkboxWithTitle: L("Show capture crosshair"),
+            target: self, action: #selector(captureCrosshairChanged(_:)))
+
+        let colorLabel = L("Color")
+        captureCrosshairColorPopup = NSPopUpButton()
+        captureCrosshairColorPopup.addItems(withTitles: [L("Theme color"), L("Custom color")])
+        captureCrosshairColorPopup.setAccessibilityLabel(colorLabel)
+        captureCrosshairColorPopup.target = self
+        captureCrosshairColorPopup.action = #selector(captureCrosshairColorModeChanged(_:))
+        captureCrosshairColorWell = OpaqueColorWell(frame: NSRect(x: 0, y: 0, width: 44, height: 32))
+        captureCrosshairColorWell.setAccessibilityLabel(L("Custom color"))
+        captureCrosshairColorWell.target = self
+        captureCrosshairColorWell.action = #selector(captureCrosshairColorChanged(_:))
+
+        let opacityLabel = L("Opacity:")
+        captureCrosshairOpacitySlider = NSSlider(
+            value: Double(CaptureCrosshairStyle.defaultOpacity),
+            minValue: Double(CaptureCrosshairStyle.opacityRange.lowerBound),
+            maxValue: Double(CaptureCrosshairStyle.opacityRange.upperBound),
+            target: self, action: #selector(captureCrosshairOpacityChanged(_:)))
+        captureCrosshairOpacitySlider.setAccessibilityLabel(opacityLabel)
+        captureCrosshairOpacitySlider.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        captureCrosshairOpacityLabel = NSTextField(labelWithString: "")
+        captureCrosshairOpacityLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        captureCrosshairOpacityLabel.textColor = .secondaryLabelColor
+
+        let widthLabel = L("Line width (pt):")
+        captureCrosshairWidthPopup = NSPopUpButton()
+        for width in CaptureCrosshairStyle.lineWidths {
+            captureCrosshairWidthPopup.addItem(withTitle: width.formatted())
+            captureCrosshairWidthPopup.lastItem?.representedObject = width
+        }
+        captureCrosshairWidthPopup.setAccessibilityLabel(widthLabel)
+        captureCrosshairWidthPopup.target = self
+        captureCrosshairWidthPopup.action = #selector(captureCrosshairWidthChanged(_:))
+
+        loadCaptureCrosshairSettings()
+        return [
+            indented(captureCrosshairCheckbox),
+            labeledRow(colorLabel, controls: [captureCrosshairColorPopup, captureCrosshairColorWell]),
+            labeledRow(opacityLabel, controls: [captureCrosshairOpacitySlider, captureCrosshairOpacityLabel]),
+            labeledRow(widthLabel, controls: [captureCrosshairWidthPopup]),
+        ]
+    }
+
     private func makeCaptureTabView() -> NSView {
         let (scroll, stack) = makeSettingsScrollStack()
 
@@ -822,6 +878,10 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         thumbnailCheckbox = NSButton(checkboxWithTitle: L("Show floating thumbnail after capture"), target: self, action: #selector(thumbnailChanged(_:)))
         snapGuidesCheckbox = NSButton(checkboxWithTitle: L("Show snap alignment guides"), target: self, action: #selector(snapGuidesChanged(_:)))
         boundarySnapCheckbox = NSButton(checkboxWithTitle: L("Snap selection edges to image boundaries"), target: self, action: #selector(boundarySnapChanged(_:)))
+        autoTrimSelectionCheckbox = NSButton(
+            checkboxWithTitle: L("Auto-trim selection on mouse release"),
+            target: self, action: #selector(autoTrimSelectionChanged(_:)))
+        autoTrimSelectionCheckbox.toolTip = L("Hold Option when releasing the mouse to keep the original selection.")
         browserElementSnapCheckbox = NSButton(
             checkboxWithTitle: L("Enhance browser and Electron element snapping"),
             target: self,
@@ -940,6 +1000,20 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         stack.addArrangedSubview(indented(snapGuidesCheckbox))
         stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
         stack.addArrangedSubview(indented(boundarySnapCheckbox))
+        stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
+        for row in makeCaptureCrosshairRows() {
+            stack.addArrangedSubview(row)
+            stack.setCustomSpacing(6, after: row)
+        }
+        stack.addArrangedSubview(indented(autoTrimSelectionCheckbox))
+        stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
+        autoTrimPaddingField = NSTextField()
+        autoTrimPaddingField.alignment = .right
+        autoTrimPaddingField.delegate = self
+        autoTrimPaddingField.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        let paddingLabel = L("Auto-trim padding (px):")
+        autoTrimPaddingField.setAccessibilityLabel(paddingLabel)
+        stack.addArrangedSubview(indented(labeledRow(paddingLabel, controls: [autoTrimPaddingField])))
         stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
 
         stack.addArrangedSubview(indented(browserElementSnapCheckbox))
@@ -1448,7 +1522,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
             toolShortcutFields[action] = field
             toolShortcutButtons[action] = btn
 
-            stack.addArrangedSubview(labeledRow("\(action.label):", controls: [field, btn, clearBtn, resetBtn]))
+            stack.addArrangedSubview(labeledRow(
+                "\(action.label):", controls: [field, btn, clearBtn, resetBtn],
+                wrapLabel: action == .toggleAutoTrim || action == .exitUnannotatedCapture))
             stack.setCustomSpacing(8, after: stack.arrangedSubviews.last!)
         }
 
@@ -1647,19 +1723,13 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
 
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self = self else { return event }
-            // Only accept single keys without modifiers (or allow Escape to cancel)
-            if event.keyCode == 53 { // Escape — cancel
+            if let key = ToolShortcutManager.recordableKey(for: action, event: event) {
+                ToolShortcutManager.setKey(key, for: action)
+                self.toolShortcutFields[action]?.stringValue = ToolShortcutManager.displayString(for: action)
                 self.stopToolShortcutRecording()
-                return nil
+            } else if event.keyCode == 53 {
+                self.stopToolShortcutRecording()
             }
-            guard !event.modifierFlags.contains(.command),
-                  !event.modifierFlags.contains(.option),
-                  !event.modifierFlags.contains(.control),
-                  let char = KeyboardShortcutMatcher.semanticCharacter(for: event) else { return nil }
-
-            ToolShortcutManager.setKey(char, for: action)
-            self.toolShortcutFields[action]?.stringValue = ToolShortcutManager.displayString(for: action)
-            self.stopToolShortcutRecording()
             return nil
         }
     }
@@ -2627,8 +2697,8 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private static let labelColumnWidth: CGFloat = 180
 
     /// A horizontal row: right-aligned label on the left, controls on the right.
-    private func labeledRow(_ labelText: String, controls: [NSView]) -> NSView {
-        let lbl = NSTextField(labelWithString: labelText)
+    private func labeledRow(_ labelText: String, controls: [NSView], wrapLabel: Bool = false) -> NSView {
+        let lbl = wrapLabel ? NSTextField(wrappingLabelWithString: labelText) : NSTextField(labelWithString: labelText)
         lbl.font = NSFont.systemFont(ofSize: 13)
         lbl.alignment = .right
         lbl.translatesAutoresizingMaskIntoConstraints = false
@@ -2816,6 +2886,8 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         snapGuidesCheckbox.state = snapGuides ? .on : .off
         let boundarySnap = UserDefaults.standard.object(forKey: "boundarySnapEnabled") as? Bool ?? true
         boundarySnapCheckbox.state = boundarySnap ? .on : .off
+        loadCaptureCrosshairSettings()
+        updateAutoTrimControls()
         let browserElementSnap = UserDefaults.standard.object(
             forKey: OverlayView.browserElementSnapEnabledKey) as? Bool ?? true
         browserElementSnapCheckbox.state = browserElementSnap ? .on : .off
@@ -3459,6 +3531,65 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     @objc private func boundarySnapChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "boundarySnapEnabled")
     }
+
+    private func loadCaptureCrosshairSettings() {
+        let style = CaptureCrosshairStyle()
+        captureCrosshairCheckbox.state = style.isEnabled ? .on : .off
+        captureCrosshairColorPopup.selectItem(at: style.usesCustomColor ? 1 : 0)
+        captureCrosshairColorWell.color = style.resolvedColor.withAlphaComponent(1)
+        captureCrosshairOpacitySlider.integerValue = style.opacity
+        captureCrosshairOpacityLabel.stringValue = "\(style.opacity)%"
+        if let index = CaptureCrosshairStyle.lineWidths.firstIndex(of: style.lineWidth) {
+            captureCrosshairWidthPopup.selectItem(at: index)
+        }
+        updateCaptureCrosshairControlsEnabled()
+    }
+
+    private func updateCaptureCrosshairControlsEnabled() {
+        let enabled = captureCrosshairCheckbox.state == .on
+        captureCrosshairColorPopup.isEnabled = enabled
+        captureCrosshairColorWell.isEnabled = enabled && captureCrosshairColorPopup.indexOfSelectedItem == 1
+        captureCrosshairOpacitySlider.isEnabled = enabled
+        captureCrosshairWidthPopup.isEnabled = enabled
+    }
+
+    @objc private func captureCrosshairChanged(_ sender: NSButton) {
+        UserDefaults.standard.set(sender.state == .on, forKey: CaptureCrosshairStyle.enabledKey)
+        updateCaptureCrosshairControlsEnabled()
+    }
+
+    @objc private func captureCrosshairColorModeChanged(_ sender: NSPopUpButton) {
+        UserDefaults.standard.set(sender.indexOfSelectedItem == 1, forKey: CaptureCrosshairStyle.customColorEnabledKey)
+        loadCaptureCrosshairSettings()
+    }
+
+    @objc private func captureCrosshairColorChanged(_ sender: NSColorWell) {
+        CaptureCrosshairStyle.saveCustomColor(sender.color)
+    }
+
+    @objc private func captureCrosshairOpacityChanged(_ sender: NSSlider) {
+        let opacity = sender.integerValue
+        UserDefaults.standard.set(opacity, forKey: CaptureCrosshairStyle.opacityKey)
+        captureCrosshairOpacityLabel.stringValue = "\(opacity)%"
+    }
+
+    @objc private func captureCrosshairWidthChanged(_ sender: NSPopUpButton) {
+        guard let width = sender.selectedItem?.representedObject as? Double else { return }
+        UserDefaults.standard.set(width, forKey: CaptureCrosshairStyle.lineWidthKey)
+    }
+
+    @objc private func autoTrimSelectionChanged(_ sender: NSButton) {
+        UserDefaults.standard.set(sender.state == .on, forKey: SelectionAutoTrim.enabledKey)
+        updateAutoTrimControls()
+    }
+
+    private func updateAutoTrimControls() {
+        let enabled = UserDefaults.standard.bool(forKey: SelectionAutoTrim.enabledKey)
+        autoTrimSelectionCheckbox.state = enabled ? .on : .off
+        autoTrimPaddingField.integerValue = SelectionAutoTrim.paddingPixels
+        autoTrimPaddingField.isEnabled = enabled
+    }
+
     @objc private func browserElementSnapChanged(_ sender: NSButton) {
         UserDefaults.standard.set(
             sender.state == .on,
@@ -3731,6 +3862,10 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         (NSApp.delegate as? AppDelegate)?.returnFocusIfNeeded()
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        updateAutoTrimControls()
+    }
+
     /// Recording a shortcut suspends every global hotkey, and the recorder
     /// only sees key presses while Settings is key. Switching to another app
     /// mid-recording must not leave the hotkeys off until Settings returns.
@@ -3766,7 +3901,10 @@ extension SettingsWindowController: NSTextFieldDelegate {
         // the user never ends up with a blank template saved.
         guard let field = obj.object as? NSTextField else { return }
         let trimmed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        if field === filenameTemplateField, trimmed.isEmpty {
+        if field === autoTrimPaddingField {
+            SelectionAutoTrim.setPadding(from: trimmed)
+            field.integerValue = SelectionAutoTrim.paddingPixels
+        } else if field === filenameTemplateField, trimmed.isEmpty {
             field.stringValue = FilenameFormatter.defaultTemplate
             UserDefaults.standard.set(FilenameFormatter.defaultTemplate, forKey: FilenameFormatter.userDefaultsKey)
             updateFilenamePreview()
@@ -3864,8 +4002,7 @@ extension SettingsWindowController {
     }
 }
 
-/// A color well for the opaque preset swatches: the color panel hides its opacity slider
-/// while this well drives it, since the swatches are stored as 6-digit hex.
+/// An RGB-only well. On older systems the shared panel's alpha control must be restored after editing.
 private final class OpaqueColorWell: NSColorWell {
     private var panelShowedAlpha: Bool?
 

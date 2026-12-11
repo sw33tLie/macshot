@@ -192,7 +192,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Klik tetingkap  ·  Seret untuk kawasan tersuai  ·  F untuk skrin penuh";
+"Click a window  ·  Drag for custom area" = "Klik tetingkap  ·  Seret untuk kawasan tersuai";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Klik elemen  ·  Seret untuk kawasan tersuai  ·  F untuk skrin penuh";
+"Click an element  ·  Drag for custom area" = "Klik elemen  ·  Seret untuk kawasan tersuai";
 "Drag to select  ·  Click for full screen" = "Seret untuk memilih  ·  Klik untuk skrin penuh";
 "Release to annotate and edit" = "Lepaskan untuk anotasi dan sunting";
 "Release to finish" = "Lepaskan untuk selesai";
@@ -252,6 +254,14 @@
 "Launch at login" = "Lancar semasa log masuk";
 "Show snap alignment guides" = "Tunjuk panduan penjajaran lekat";
 "Snap selection edges to image boundaries" = "Lekatkan tepi pilihan pada sempadan imej";
+"Show capture crosshair" = "Tunjuk garis silang semasa tangkapan";
+"Theme color" = "Warna tema";
+"Opacity:" = "Kelegapan:";
+"Line width (pt):" = "Ketebalan garis (pt):";
+"Exit capture without annotations" = "Keluar daripada mod tangkapan jika tiada anotasi";
+"Auto-trim selection on mouse release" = "Pangkas pilihan secara automatik apabila butang tetikus dilepaskan";
+"Auto-trim padding (px):" = "Jidar selepas pemangkasan automatik (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Tekan dan tahan kekunci Option semasa melepaskan butang tetikus untuk mengekalkan pilihan asal.";
 "Enhance browser and Electron element snapping" = "Tingkatkan penjerapan elemen penyegerak dan Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Membina pokok aksesibilitas aplikasi sasaran dalam Mod Elemen. Lumpuhkan ini jika penyegerak atau aplikasi Electron menjadi perlahan atau mempunyai masukan input.";
 "Capture mouse cursor in screenshot" = "Tangkap kursor tetikus dalam tangkapan skrin";

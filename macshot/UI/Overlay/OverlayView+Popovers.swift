@@ -3,6 +3,19 @@ import UniformTypeIdentifiers
 
 extension OverlayView {
 
+    func showAutoTrimPaddingPopover(anchorView: NSView?) {
+        guard let window, window.isVisible, !PopoverHelper.toggleClosedIfOpen() else { return }
+        let content = AutoTrimPaddingPopoverView()
+        let size = content.frame.size
+        if let anchor = anchorView, anchor.window != nil {
+            PopoverHelper.show(content, size: size, relativeTo: anchor.bounds, of: anchor, preferredEdge: .minX)
+        } else {
+            let cursor = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            let point = bounds.contains(cursor) ? cursor : NSPoint(x: bounds.midX, y: bounds.midY)
+            PopoverHelper.showAtPoint(content, size: size, at: point, in: self)
+        }
+    }
+
     #if !OFFLINE
     func showUploadConfirmPopover(anchorRect: NSRect, anchorView: NSView? = nil) {
         if PopoverHelper.toggleClosedIfOpen() { return }
@@ -612,5 +625,57 @@ extension OverlayView {
                 self.needsDisplay = true
             }
         )
+    }
+}
+
+private final class AutoTrimPaddingPopoverView: NSView {
+    private let field = NSTextField(string: String(SelectionAutoTrim.paddingPixels))
+
+    init() {
+        super.init(frame: .zero)
+
+        let title = L("Auto-trim padding (px):")
+        let label = NSTextField(labelWithString: title)
+        label.font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        label.sizeToFit()
+        field.setAccessibilityLabel(title)
+        field.alignment = .right
+        let done = NSButton(title: L("Done"), target: self, action: #selector(applyPadding))
+        done.bezelStyle = .rounded
+        done.keyEquivalent = "\r"
+        done.sizeToFit()
+
+        let margin: CGFloat = 12
+        let width = max(label.frame.width, done.frame.width + 80) + margin * 2
+        frame.size = NSSize(width: width, height: 68)
+        label.frame.origin = NSPoint(x: margin, y: 44)
+        done.frame.origin = NSPoint(x: width - margin - done.frame.width, y: 10)
+        field.frame = NSRect(x: margin, y: 13, width: done.frame.minX - margin - 8, height: 22)
+        addSubview(label)
+        addSubview(field)
+        addSubview(done)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.window === window else { return }
+            window.makeFirstResponder(self.field)
+            self.field.currentEditor()?.selectAll(nil)
+        }
+    }
+
+    @objc private func applyPadding() {
+        let text = field.currentEditor()?.string ?? field.stringValue
+        guard SelectionAutoTrim.setPadding(from: text) else {
+            NSSound.beep()
+            window?.makeFirstResponder(field)
+            field.currentEditor()?.selectAll(nil)
+            return
+        }
+        PopoverHelper.dismiss()
     }
 }

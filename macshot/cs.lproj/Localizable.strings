@@ -208,7 +208,9 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Klikněte na okno  ·  Tažením vyberte oblast  ·  F pro celou obrazovku";
+"Click a window  ·  Drag for custom area" = "Klikněte na okno  ·  Tažením vyberte oblast";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Klikněte na prvek  ·  Tažením vyberte oblast  ·  F pro celou obrazovku";
+"Click an element  ·  Drag for custom area" = "Klikněte na prvek  ·  Tažením vyberte oblast";
 "Drag to select  ·  Click for full screen" = "Tažením vyberte  ·  Kliknutím celá obrazovka";
 "Release to annotate and edit" = "Uvolněte pro anotaci a úpravy";
 "Release to finish" = "Uvolněte pro dokončení";
@@ -257,6 +259,14 @@
 "Launch at login" = "Spustit při přihlášení";
 "Show snap alignment guides" = "Zobrazit vodítka zarovnání";
 "Snap selection edges to image boundaries" = "Přichytit okraje výběru k hranicím obrázku";
+"Show capture crosshair" = "Zobrazit vodicí kříž při snímání";
+"Theme color" = "Barva motivu";
+"Opacity:" = "Krytí:";
+"Line width (pt):" = "Šířka čáry (pt):";
+"Exit capture without annotations" = "Ukončit snímání, pokud nejsou žádné anotace";
+"Auto-trim selection on mouse release" = "Automaticky oříznout výběr po uvolnění tlačítka myši";
+"Auto-trim padding (px):" = "Okraj po automatickém oříznutí (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Chcete-li zachovat původní výběr, podržte klávesu Option při uvolnění tlačítka myši.";
 "Enhance browser and Electron element snapping" = "Zlepšit přichycování prvků v prohlížeči a Electron";
 "Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Sestavuje strom usnadnění cílové aplikace v režimu prvků. Zakažte, pokud se prohlížeč nebo Electron aplikace stane pomalým nebo má problémy s vstupem.";
 "Capture mouse cursor in screenshot" = "Zachytit kurzor myši na snímku";

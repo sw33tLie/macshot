@@ -187,6 +187,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Clic a una finestra  ·  Arrossegar per àrea personalitzada  ·  F per pantalla completa";
+"Click a window  ·  Drag for custom area" = "Clic a una finestra  ·  Arrossegar per àrea personalitzada";
 "Drag to select  ·  Click for full screen" = "Arrossegar per seleccionar  ·  Clic per pantalla completa";
 "Release to annotate and edit" = "Deixar anar per anotar i editar";
 "Hold Space to move. Release to annotate and edit" = "Mantingueu Espai per moure. Deixeu anar per anotar i editar";
@@ -197,6 +198,7 @@
 "OFF" = "DESACTIVAT";
 "  (Tab to toggle)" = "  (Tab per canviar)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Clic a un element  ·  Arrossegar per a àrea personalitzada  ·  F per a pantalla completa";
+"Click an element  ·  Drag for custom area" = "Clic a un element  ·  Arrossegar per a àrea personalitzada";
 "Snap mode: " = "Mode d'ajust: ";
 "WINDOW" = "FINESTRA";
 "ELEMENT" = "ELEMENT";
@@ -237,6 +239,14 @@
 "Launch at login" = "Iniciar en iniciar sessió";
 "Show snap alignment guides" = "Mostrar guies d'alineació";
 "Snap selection edges to image boundaries" = "Ajustar les vores de la selecció als límits de la imatge";
+"Show capture crosshair" = "Mostrar la creu d’alineació durant la captura";
+"Theme color" = "Color del tema";
+"Opacity:" = "Opacitat:";
+"Line width (pt):" = "Gruix de línia (pt):";
+"Exit capture without annotations" = "Surt de la captura si no hi ha anotacions";
+"Auto-trim selection on mouse release" = "Retalla automàticament en deixar anar el botó del ratolí";
+"Auto-trim padding (px):" = "Marge després del retall automàtic (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Mantén premuda la tecla Option en deixar anar el botó del ratolí per conservar la selecció original.";
 "Capture mouse cursor in screenshot" = "Capturar el cursor del ratolí a la captura";
 "Double-click selection to copy" = "Doble clic a la selecció per copiar";
 "Hide capture instructions" = "Amagar les instruccions de captura";

@@ -187,6 +187,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "विंडो पर क्लिक करें  ·  कस्टम क्षेत्र के लिए खींचें  ·  पूर्ण स्क्रीन के लिए F";
+"Click a window  ·  Drag for custom area" = "विंडो पर क्लिक करें  ·  कस्टम क्षेत्र के लिए खींचें";
 "Drag to select  ·  Click for full screen" = "चुनने के लिए खींचें  ·  पूर्ण स्क्रीन के लिए क्लिक करें";
 "Release to annotate and edit" = "एनोटेट और संपादित करने के लिए छोड़ें";
 "Release to finish" = "समाप्त करने के लिए छोड़ें";
@@ -197,6 +198,7 @@
 "OFF" = "बंद";
 "  (Tab to toggle)" = "  (टॉगल के लिए Tab)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "किसी तत्व पर क्लिक करें  ·  कस्टम क्षेत्र के लिए खींचें  ·  पूर्ण स्क्रीन के लिए F";
+"Click an element  ·  Drag for custom area" = "किसी तत्व पर क्लिक करें  ·  कस्टम क्षेत्र के लिए खींचें";
 "Snap mode: " = "स्नैप मोड: ";
 "WINDOW" = "विंडो";
 "ELEMENT" = "तत्व";
@@ -237,6 +239,14 @@
 "Launch at login" = "लॉगिन पर लॉन्च करें";
 "Show snap alignment guides" = "स्नैप संरेखण गाइड दिखाएँ";
 "Snap selection edges to image boundaries" = "चयन के किनारों को छवि की सीमाओं पर स्नैप करें";
+"Show capture crosshair" = "कैप्चर के दौरान क्रॉसहेयर दिखाएँ";
+"Theme color" = "थीम का रंग";
+"Opacity:" = "अपारदर्शिता:";
+"Line width (pt):" = "रेखा की चौड़ाई (pt):";
+"Exit capture without annotations" = "कोई एनोटेशन न होने पर कैप्चर से बाहर निकलें";
+"Auto-trim selection on mouse release" = "माउस बटन छोड़ने पर खाली किनारे अपने आप काटें";
+"Auto-trim padding (px):" = "अपने आप काटने के बाद बचा हाशिया (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "मूल चयन बनाए रखने के लिए माउस बटन छोड़ते समय Option कुंजी दबाए रखें।";
 "Capture mouse cursor in screenshot" = "स्क्रीनशॉट में माउस कर्सर कैप्चर करें";
 "Double-click selection to copy" = "कॉपी करने के लिए चयन पर डबल-क्लिक करें";
 "Hide capture instructions" = "कैप्चर निर्देश छिपाएँ";

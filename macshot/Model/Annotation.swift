@@ -1785,7 +1785,10 @@ class Annotation {
                 let disc = b * b - 4 * a * c
                 guard a > 0, disc >= 0 else { return innerBase }
                 let root = sqrt(disc)
-                let candidates = [(-b - root) / (2 * a), (-b + root) / (2 * a)]
+                let denominator: CGFloat = 2 * a
+                let first: CGFloat = (-b - root) / denominator
+                let second: CGFloat = (-b + root) / denominator
+                let candidates = [first, second]
                     .filter { $0 >= 0 && $0 <= 1 }
                     .sorted()
                 guard let t = candidates.first else { return innerBase }

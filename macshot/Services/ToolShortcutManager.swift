@@ -8,6 +8,9 @@ enum ToolShortcutManager {
     /// All configurable overlay shortcut actions with their default keys.
     enum Action: String, CaseIterable {
         // First so a user-assigned key on any later action wins a clash.
+        case toggleAutoTrim
+        case autoTrimPadding
+        case exitUnannotatedCapture
         case select
         case pencil
         case arrow
@@ -41,6 +44,10 @@ enum ToolShortcutManager {
 
         var label: String {
             switch self {
+            case .toggleAutoTrim: return L("Auto-trim selection on mouse release")
+            case .exitUnannotatedCapture: return L("Exit capture without annotations")
+            case .autoTrimPadding:
+                return L("Auto-trim padding (px):").trimmingCharacters(in: CharacterSet(charactersIn: " :："))
             case .select: return L("Select & Move")
             case .pencil: return L("Pencil")
             case .arrow: return L("Arrow")
@@ -76,6 +83,9 @@ enum ToolShortcutManager {
 
         var defaultKey: String {
             switch self {
+            case .toggleAutoTrim: return "x"
+            case .autoTrimPadding: return ""
+            case .exitUnannotatedCapture: return ToolShortcutManager.escapeKey
             case .select: return "v"
             case .pencil: return "p"
             case .arrow: return "a"
@@ -111,6 +121,13 @@ enum ToolShortcutManager {
     }
 
     private static let defaultsKey = "overlayToolShortcuts"
+    static let escapeKey = "\u{1b}"
+
+    static func recordableKey(for action: Action, event: NSEvent) -> String? {
+        guard KeyboardShortcutMatcher.modifiers(in: event).isDisjoint(with: [.command, .option, .control]) else { return nil }
+        if event.keyCode == 53 { return action == .exitUnannotatedCapture ? escapeKey : nil }
+        return KeyboardShortcutMatcher.semanticCharacter(for: event)
+    }
 
     /// Get the key character for an action. Empty string = disabled.
     static func key(for action: Action) -> String {
@@ -126,25 +143,37 @@ enum ToolShortcutManager {
         var dict = (UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]
         dict[action.rawValue] = key
         UserDefaults.standard.set(dict, forKey: defaultsKey)
-        // Rebuild the lookup cache
-        _cachedLookup = nil
+        reloadBindings()
     }
 
-    /// Build a reverse lookup: character → ToolbarButtonAction.
-    /// Cached and invalidated when shortcuts change.
-    static func lookupAction(for character: String) -> ToolbarButtonAction? {
-        if _cachedLookup == nil { rebuildCache() }
-        return _cachedLookup?[character]
+    /// Before a selection, only the auto-trim controls accept tool shortcuts.
+    static func lookupAction(for character: String, hasSelection: Bool = true) -> ToolbarButtonAction? {
+        hasSelection ? bindings.selected[character] : bindings.beforeSelection[character]
     }
 
-    private static var _cachedLookup: [String: ToolbarButtonAction]?
+    static func isAvailableBeforeSelection(_ key: String, allowsAutoTrim: Bool, reservesCaptureExit: Bool) -> Bool {
+        (!reservesCaptureExit || bindings.exitKey != key) && (!allowsAutoTrim || bindings.beforeSelection[key] == nil)
+    }
 
-    private static func rebuildCache() {
+    private static var bindings = makeBindings()
+
+    static func reloadBindings() {
+        bindings = makeBindings()
+    }
+
+    private static func makeBindings() -> (
+        selected: [String: ToolbarButtonAction], beforeSelection: [String: ToolbarButtonAction], exitKey: String
+    ) {
+        let keys = UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: String] ?? [:]
         var lookup: [String: ToolbarButtonAction] = [:]
+        var beforeSelection: [String: ToolbarButtonAction] = [:]
         for action in Action.allCases {
-            let k = key(for: action)
+            let k = keys[action.rawValue] ?? action.defaultKey
             guard !k.isEmpty else { continue }
             switch action {
+            case .exitUnannotatedCapture: continue // Capture-only, with annotation and text-input guards.
+            case .toggleAutoTrim: beforeSelection[k] = .toggleAutoTrim
+            case .autoTrimPadding: beforeSelection[k] = .autoTrimPadding
             case .select: lookup[k] = .tool(.select)
             case .pencil: lookup[k] = .tool(.pencil)
             case .arrow: lookup[k] = .tool(.arrow)
@@ -177,65 +206,31 @@ enum ToolShortcutManager {
             case .translate: lookup[k] = .translate
             }
         }
-        _cachedLookup = lookup
+        // Keep the existing tool priority once the user has a selection.
+        let exit = Action.exitUnannotatedCapture
+        return (beforeSelection.merging(lookup) { _, tool in tool }, beforeSelection,
+                (keys[exit.rawValue] ?? exit.defaultKey).lowercased())
     }
 
     /// Display string for a key (for UI).
     static func displayString(for action: Action) -> String {
         let k = key(for: action)
+        if k == escapeKey { return "Esc" }
         if k == " " { return L("Space") }
         return k.isEmpty ? L("None") : k.uppercased()
     }
 
-    /// Raw configured shortcut text for toolbar tooltip suffixes.
-    /// Empty string means no shortcut should be shown.
-    static func tooltipShortcut(for toolbarAction: ToolbarButtonAction) -> String? {
-        let action: Action?
+    /// Only advertise a shortcut that reaches this button on the selected canvas.
+    static func tooltipShortcut(for toolbarAction: ToolbarButtonAction, reservesCaptureExit: Bool = true) -> String? {
         switch toolbarAction {
-        case .tool(let tool):
-            switch tool {
-            case .select: action = .select
-            case .pencil: action = .pencil
-            case .arrow: action = .arrow
-            case .line: action = .line
-            case .rectangle: action = .rectangle
-            case .ellipse: action = .ellipse
-            case .marker: action = .marker
-            case .text: action = .text
-            case .number: action = .number
-            case .pixelate: action = .censor
-            case .highlight: action = .highlight
-            case .colorSampler: action = .colorSampler
-            case .stamp: action = .stamp
-            case .measure: action = .measure
-            case .loupe: action = .loupe
-            default: action = nil
-            }
-        case .detach: action = .openInEditor
-        case .pin: action = .pin
-        #if !OFFLINE
-        case .upload: action = .upload
-        #endif
-        case .copy: action = .copy
-        case .save: action = .save
-        case .ocr: action = .ocr
-        case .scrollCapture: action = .scrollCapture
-        case .beautify: action = .beautify
-        case .invertColors: action = .invertColors
-        case .removeBackground: action = .removeBackground
-        case .translate: action = .translate
         case .undo: return EditorCommandShortcutManager.displayString(for: .undo)
         case .redo: return EditorCommandShortcutManager.displayString(for: .redo)
-        case .loupe: action = .loupe
-        case .moveSelection: action = .moveSelection
-        case .adjustSelection: action = .adjustSelection
-        default: action = nil
+        default: break
         }
 
-        guard let action else { return nil }
-        let shortcut = key(for: action)
-        if shortcut == " " { return displayString(for: action) }
-        let trimmed = shortcut.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        let action: ToolbarButtonAction = toolbarAction == .loupe ? .tool(.loupe) : toolbarAction
+        guard let key = bindings.selected.first(where: { $0.value == action })?.key,
+              !reservesCaptureExit || key != bindings.exitKey else { return nil }
+        return key == " " ? L("Space") : key
     }
 }

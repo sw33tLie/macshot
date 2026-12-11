@@ -199,6 +199,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Κλικ σε παράθυρο  ·  Σύρσιμο για προσαρμοσμένη περιοχή  ·  F για πλήρη οθόνη";
+"Click a window  ·  Drag for custom area" = "Κλικ σε παράθυρο  ·  Σύρσιμο για προσαρμοσμένη περιοχή";
 "Drag to select  ·  Click for full screen" = "Σύρετε για επιλογή  ·  Κλικ για πλήρη οθόνη";
 "Release to annotate and edit" = "Αφήστε για σχολιασμό και επεξεργασία";
 "Release to finish" = "Αφήστε για ολοκλήρωση";
@@ -209,6 +210,7 @@
 "OFF" = "OFF";
 "  (Tab to toggle)" = "  (Tab για εναλλαγή)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Κλικ σε στοιχείο  ·  Σύρσιμο για προσαρμοσμένη περιοχή  ·  F για πλήρη οθόνη";
+"Click an element  ·  Drag for custom area" = "Κλικ σε στοιχείο  ·  Σύρσιμο για προσαρμοσμένη περιοχή";
 "Snap mode: " = "Λειτουργία κουμπώματος: ";
 "WINDOW" = "ΠΑΡΑΘΥΡΟ";
 "ELEMENT" = "ΣΤΟΙΧΕΙΟ";
@@ -249,6 +251,14 @@
 "Launch at login" = "Εκκίνηση κατά τη σύνδεση";
 "Show snap alignment guides" = "Εμφάνιση οδηγών ευθυγράμμισης κουμπώματος";
 "Snap selection edges to image boundaries" = "Κούμπωμα των άκρων επιλογής στα όρια της εικόνας";
+"Show capture crosshair" = "Εμφάνιση σταυρονήματος κατά τη λήψη";
+"Theme color" = "Χρώμα θέματος";
+"Opacity:" = "Αδιαφάνεια:";
+"Line width (pt):" = "Πάχος γραμμής (pt):";
+"Exit capture without annotations" = "Έξοδος από τη λήψη αν δεν υπάρχουν σχολιασμοί";
+"Auto-trim selection on mouse release" = "Αυτόματη περικοπή επιλογής όταν αφήνετε το κουμπί του ποντικιού";
+"Auto-trim padding (px):" = "Περιθώριο μετά την αυτόματη περικοπή (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Κρατήστε πατημένο το πλήκτρο Option όταν αφήνετε το κουμπί του ποντικιού για να διατηρήσετε την αρχική επιλογή.";
 "Capture mouse cursor in screenshot" = "Λήψη δρομέα ποντικιού στο στιγμιότυπο";
 "Double-click selection to copy" = "Διπλό κλικ στην επιλογή για αντιγραφή";
 "Hide capture instructions" = "Απόκρυψη οδηγιών λήψης";

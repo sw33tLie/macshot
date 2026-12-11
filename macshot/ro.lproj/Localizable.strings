@@ -187,6 +187,7 @@
 
 /* Overlay / Canvas */
 "Click a window  ·  Drag for custom area  ·  F for full screen" = "Clic pe o fereastră  ·  Trage pentru zonă personalizată  ·  F pentru ecran complet";
+"Click a window  ·  Drag for custom area" = "Clic pe o fereastră  ·  Trage pentru zonă personalizată";
 "Drag to select  ·  Click for full screen" = "Trage pentru selectare  ·  Clic pentru ecran complet";
 "Release to annotate and edit" = "Eliberează pentru adnotare și editare";
 "Release to finish" = "Eliberează pentru a finaliza";
@@ -197,6 +198,7 @@
 "OFF" = "DEZACTIVAT";
 "  (Tab to toggle)" = "  (Tab pentru comutare)";
 "Click an element  ·  Drag for custom area  ·  F for full screen" = "Clic pe un element  ·  Trage pentru zonă personalizată  ·  F pentru ecran complet";
+"Click an element  ·  Drag for custom area" = "Clic pe un element  ·  Trage pentru zonă personalizată";
 "Snap mode: " = "Mod fixare: ";
 "WINDOW" = "FEREASTRĂ";
 "ELEMENT" = "ELEMENT";
@@ -237,6 +239,14 @@
 "Launch at login" = "Pornește la autentificare";
 "Show snap alignment guides" = "Afișează ghidajele de aliniere";
 "Snap selection edges to image boundaries" = "Aliniază marginile selecției la limitele imaginii";
+"Show capture crosshair" = "Afișează reticulul la captură";
+"Theme color" = "Culoarea temei";
+"Opacity:" = "Opacitate:";
+"Line width (pt):" = "Grosime linie (pt):";
+"Exit capture without annotations" = "Ieși din captură dacă nu există adnotări";
+"Auto-trim selection on mouse release" = "Decupează automat selecția la eliberarea butonului mouse-ului";
+"Auto-trim padding (px):" = "Margine după decuparea automată (px):";
+"Hold Option when releasing the mouse to keep the original selection." = "Pentru a păstra selecția inițială, eliberează butonul mouse-ului cu Option apăsat.";
 "Capture mouse cursor in screenshot" = "Capturează cursorul mouse-ului în captura de ecran";
 "Double-click selection to copy" = "Dublu-clic pe selecție pentru a copia";
 "Hide capture instructions" = "Ascunde instrucțiunile de captură";
