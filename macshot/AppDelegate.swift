@@ -1556,8 +1556,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // Pull (don't construct) overlay controllers from the persistent pool.
         // Each controller's NSPanel was created and warmed at launch / pool
         // rebuild, so WindowServer's per-window cache is already hot.
+        // Every display by default; only the pointer's display when the user
+        // asked for that in Settings. "Capture last area" keeps the display the
+        // area was on, so the restored selection still has an overlay to land in.
+        let restoreFrame = pendingRestoreLastArea
+            ? UserDefaults.standard.string(forKey: "lastSelectionScreenFrame").map(NSRectFromString)
+            : nil
+        let overlayScreens = OverlayDisplayScope.screens(
+            from: screens, pointer: mouseLocation, preferredFrame: restoreFrame)
+
         var controllers: [OverlayWindowController] = []
-        for screen in screens {
+        for screen in overlayScreens {
             let controller = measureCaptureTiming("acquire pooled overlay") {
                 pooledController(for: screen)
             }
