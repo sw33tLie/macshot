@@ -2007,9 +2007,14 @@ class Annotation {
             bakedBlurNSImage = NSImage(cgImage: blurredCG, size: rect.size)
         } else {
             // Pixelate: down-sample → up-scale with nearest-neighbor
-            let pixelBlock = 8
-            let tinyW = max(1, cgImage.width / pixelBlock)
-            let tinyH = max(1, cgImage.height / pixelBlock)
+            // Blocks are 8 pt on every display (4 pt here, halved again below).
+            // The region is rasterized at the screen's scale, so count pixels
+            // per point: a fixed 8 px made 16 px = 8 pt blocks on Retina but
+            // 16 pt blocks on a 1x screen, about one block per letter.
+            let pixelsPerPoint = Double(cgImage.width) / Double(rect.width)
+            let pixelBlock = max(1.0, 4.0 * pixelsPerPoint)
+            let tinyW = max(1, Int(Double(cgImage.width) / pixelBlock))
+            let tinyH = max(1, Int(Double(cgImage.height) / pixelBlock))
             let cs = cgImage.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
             let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
 
