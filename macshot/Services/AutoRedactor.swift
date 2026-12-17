@@ -40,6 +40,7 @@ enum AutoRedactor {
             ("ipv4", #"\b(?:\d{1,3}\.){3}\d{1,3}\b"#),
             ("aws_key", #"\b(?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16}\b"#),
             ("secret_assignment", #"(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)\s*[:=]\s*\S+"#),
+            ("secret_assignment", #"\b(?:sk-(?:live_|test_|proj-|ant-)?[A-Za-z0-9_\-]{20,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{24,}|AIza[0-9A-Za-z\-_]{30,}|xox[baprs]-[A-Za-z0-9\-]{16,})\b"#),
             ("hex_key", #"\b[0-9a-fA-F]{32,}\b"#),
             ("bearer", #"Bearer\s+[A-Za-z0-9\-._~+/]+=*"#),
         ]
@@ -126,19 +127,21 @@ enum AutoRedactor {
         DispatchQueue.global(qos: .userInitiated).async {
             VisionOCR.performTextRecognition(cgImage: cgImage) { observations, _ in
                 let groupID = UUID()
-                let padding: CGFloat = 2
                 var annotations: [Annotation] = []
 
                 for observation in observations {
                     let box = observation.boundingBox
-                    let viewX = selectionRect.origin.x + box.origin.x * selectionRect.width - padding
-                    let viewY = selectionRect.origin.y + box.origin.y * selectionRect.height - padding
-                    let viewW = box.width * selectionRect.width + padding * 2
-                    let viewH = box.height * selectionRect.height + padding * 2
+                    let rawRect = NSRect(
+                        x: selectionRect.origin.x + box.origin.x * selectionRect.width,
+                        y: selectionRect.origin.y + box.origin.y * selectionRect.height,
+                        width: box.width * selectionRect.width,
+                        height: box.height * selectionRect.height
+                    )
+                    let padded = AntiAIRedaction.expandTextRedactionRect(rawRect, within: selectionRect)
                     let ann = Annotation(tool: redactTool,
-                        startPoint: NSPoint(x: viewX, y: viewY),
-                        endPoint: NSPoint(x: viewX + viewW, y: viewY + viewH),
-                        color: color, strokeWidth: 0)
+                        startPoint: NSPoint(x: padded.minX, y: padded.minY),
+                        endPoint: NSPoint(x: padded.maxX, y: padded.maxY),
+                        color: color.withAlphaComponent(1.0), strokeWidth: 0)
                     ann.groupID = groupID
                     if redactTool == .rectangle { ann.rectFillStyle = .fill }
                     else if redactTool == .blur || redactTool == .pixelate {
@@ -277,17 +280,19 @@ enum AutoRedactor {
     ) -> [Annotation] {
         var annotations: [Annotation] = []
         let groupID = UUID()
-        let padding: CGFloat = 2
 
         func addRedaction(box: CGRect) {
-            let viewX = selectionRect.origin.x + box.origin.x * selectionRect.width - padding
-            let viewY = selectionRect.origin.y + box.origin.y * selectionRect.height - padding
-            let viewW = box.width * selectionRect.width + padding * 2
-            let viewH = box.height * selectionRect.height + padding * 2
+            let rawRect = NSRect(
+                x: selectionRect.origin.x + box.origin.x * selectionRect.width,
+                y: selectionRect.origin.y + box.origin.y * selectionRect.height,
+                width: box.width * selectionRect.width,
+                height: box.height * selectionRect.height
+            )
+            let padded = AntiAIRedaction.expandTextRedactionRect(rawRect, within: selectionRect)
             let ann = Annotation(tool: redactTool,
-                startPoint: NSPoint(x: viewX, y: viewY),
-                endPoint: NSPoint(x: viewX + viewW, y: viewY + viewH),
-                color: color, strokeWidth: 0)
+                startPoint: NSPoint(x: padded.minX, y: padded.minY),
+                endPoint: NSPoint(x: padded.maxX, y: padded.maxY),
+                color: color.withAlphaComponent(1.0), strokeWidth: 0)
             ann.groupID = groupID
             if redactTool == .rectangle { ann.rectFillStyle = .fill }
             else if redactTool == .blur || redactTool == .pixelate {

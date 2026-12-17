@@ -117,6 +117,7 @@ enum CensorMode: Int, CaseIterable {
     case blur = 1
     case solid = 2
     case erase = 3
+    case scramble = 4
 
     var label: String {
         switch self {
@@ -124,6 +125,7 @@ enum CensorMode: Int, CaseIterable {
         case .blur: return "Blur"
         case .solid: return "Solid"
         case .erase: return "Erase"
+        case .scramble: return "Scramble"
         }
     }
 }
@@ -1979,14 +1981,25 @@ class Annotation {
         let mode = censorMode
         let rect = boundingRect
 
-        // Solid mode: no source image needed — just a filled rect
+        // Solid mode: force 100% opacity so semi-transparent swatches cannot leak underlying text
         if mode == .solid {
+            let opaqueColor = self.color.withAlphaComponent(1.0)
             let img = NSImage(size: rect.size, flipped: false) { drawRect in
-                self.color.setFill()
+                opaqueColor.setFill()
                 NSBezierPath(rect: drawRect).fill()
                 return true
             }
             bakedBlurNSImage = img
+            return
+        }
+
+        // Scramble mode: zero-information CSPRNG mosaic adapted to exterior background
+        if mode == .scramble {
+            bakedBlurNSImage = AntiAIRedaction.bakeScramble(
+                rect: rect,
+                sourceImage: sourceImage,
+                sourceImageBounds: sourceImageBounds
+            )
             return
         }
 
@@ -2059,12 +2072,15 @@ class Annotation {
             NSColor.white.withAlphaComponent(0.35).setFill()
             NSBezierPath(rect: rect).fill()
         case .solid:
-            color.setFill()
+            color.withAlphaComponent(1.0).setFill()
             NSBezierPath(rect: rect).fill()
             return  // no border for solid
         case .erase:
             // Subtle crosshatch pattern to indicate erase area
             NSColor(white: 0.5, alpha: 0.2).setFill()
+            NSBezierPath(rect: rect).fill()
+        case .scramble:
+            NSColor.black.withAlphaComponent(0.35).setFill()
             NSBezierPath(rect: rect).fill()
         }
 
