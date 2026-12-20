@@ -79,7 +79,7 @@ brew install --cask macshot-offline
 - **Window snap** — hover over a window and click to capture it exactly; `Tab` toggles snap, `F` for full screen
 - **Resolution & aspect presets** — set an exact pixel size or lock an aspect ratio (1:1, 4:3, 16:9, 9:16, …) before or after selecting; editable width/height fields
 - **Boundary snap** — selection edges snap to strong color edges (UI lines, window borders) while dragging or resizing; hold `Option` to bypass
-- **Scroll capture** — auto-detects vertical or horizontal scrolling, stitches with Apple Vision, live preview panel beside the capture region
+- **Scroll capture** — start scrolling vertically or horizontally to choose the direction. Auto Scroll moves down by default. Scroll sideways first to have it move right. A live preview appears beside the capture region.
 - **Capture delay** — 3/5/10/30 second countdown before capture, set via menu bar. Escape to cancel.
 - **Multi-monitor** — captures all screens simultaneously; drag a selection across screens for a stitched image
 - **Quick save** — `Cmd+Shift+S` to select and save/copy instantly without annotation. Enter key also saves/copies based on preference.
