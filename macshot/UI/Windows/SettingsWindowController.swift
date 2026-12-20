@@ -60,6 +60,8 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var ocrActionPopup: NSPopUpButton!
     private var pinPlacementPopup: NSPopUpButton!
     private var copySoundCheckbox: NSButton!
+    private let soundVolumeSlider = NSSlider()
+    private let soundVolumeLabel = NSTextField(labelWithString: "")
     // rememberSelectionCheckbox removed — selection is always saved for "Capture Last Area"
     private var rememberToolCheckbox: NSButton!
     private var startCapturesInMoveModeCheckbox: NSButton!
@@ -849,8 +851,19 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         filenameTemplatePreview.textColor = .secondaryLabelColor
         filenameTemplatePreview.lineBreakMode = .byTruncatingMiddle
 
-        for cb in [openEditorAfterSelectionCheckbox!, copySoundCheckbox!, startCapturesInMoveModeCheckbox!, rememberToolCheckbox!, thumbnailCheckbox!] {
-            stack.addArrangedSubview(indented(cb))
+        soundVolumeSlider.minValue = 0
+        soundVolumeSlider.maxValue = 100
+        soundVolumeSlider.target = self
+        soundVolumeSlider.action = #selector(soundVolumeChanged(_:))
+        soundVolumeSlider.setAccessibilityLabel(copySoundCheckbox.title)
+        soundVolumeSlider.widthAnchor.constraint(equalToConstant: 112).isActive = true
+        soundVolumeLabel.alignment = .right
+        soundVolumeLabel.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        let volumeRow = NSStackView(views: [soundVolumeSlider, soundVolumeLabel])
+        volumeRow.alignment = .centerY
+        for control: NSView in [openEditorAfterSelectionCheckbox!, copySoundCheckbox!, volumeRow,
+                                startCapturesInMoveModeCheckbox!, rememberToolCheckbox!, thumbnailCheckbox!] {
+            stack.addArrangedSubview(indented(control))
             stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
         }
 
@@ -2775,6 +2788,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
 
         let copySound = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
         copySoundCheckbox.state = copySound ? .on : .off
+        soundVolumeSlider.isEnabled = copySound
+        soundVolumeSlider.integerValue = Int((CaptureSound.volume * 100).rounded())
+        soundVolumeLabel.stringValue = "\(soundVolumeSlider.integerValue)%"
 
         // rememberSelectionCheckbox removed
 
@@ -2997,6 +3013,11 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     }
     @objc private func copySoundChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "playCopySound")
+        soundVolumeSlider.isEnabled = sender.state == .on
+    }
+    @objc private func soundVolumeChanged(_ sender: NSSlider) {
+        CaptureSound.volume = Float(sender.integerValue) / 100
+        soundVolumeLabel.stringValue = "\(sender.integerValue)%"
     }
     @objc private func startCapturesInMoveModeChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: OverlayView.startCapturesInMoveModeKey)
