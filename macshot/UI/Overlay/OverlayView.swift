@@ -934,6 +934,8 @@ class OverlayView: NSView {
             switch action {
             case .cancel: self.overlayDelegate?.overlayViewDidRequestCancelScrollCapture()
             case .stop: self.overlayDelegate?.overlayViewDidRequestStopScrollCapture()
+            case .toggleAutoScroll:
+                if !event.isARepeat { self.overlayDelegate?.overlayViewDidRequestToggleAutoScroll() }
             case .stopAndCopy: self.overlayDelegate?.overlayViewDidRequestCopyScrollCapture()
             }
             return true
@@ -967,14 +969,15 @@ class OverlayView: NSView {
         needsDisplay = true
     }
 
-    enum ScrollCaptureKeyAction: Equatable { case cancel, stop, stopAndCopy }
+    enum ScrollCaptureKeyAction: Equatable { case cancel, stop, stopAndCopy, toggleAutoScroll }
 
     /// What a key does while a scroll capture runs: Escape cancels, Return or
     /// Enter stops like the Stop button, ⌘C stops and copies the stitched
-    /// image. Everything else passes through.
+    /// image. Space toggles Auto Scroll while macshot has focus.
     static func scrollCaptureKeyAction(for event: NSEvent) -> ScrollCaptureKeyAction? {
         switch event.keyCode {
         case 53: return .cancel
+        case 49: return KeyboardShortcutMatcher.modifiers(in: event).isEmpty ? .toggleAutoScroll : nil
         case 36, 76: return KeyboardShortcutMatcher.modifiers(in: event).isEmpty ? .stop : nil
         default:
             return KeyboardShortcutMatcher.matches(event, character: "c", modifiers: .command) ? .stopAndCopy : nil
