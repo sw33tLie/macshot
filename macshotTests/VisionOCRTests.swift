@@ -99,6 +99,9 @@ final class VisionOCRTests: XCTestCase {
         let supported = ["en-US", "fr-FR", "zh-Hans", "zh-Hant", "yue-Hant", "ja-JP", "pt-BR", "nb-NO", "vi-VT"]
         let languages = { VisionOCR.recognitionLanguages(preferred: $0, supported: supported) }
         XCTAssertEqual(languages(["zh-Hans-CN", "en-GB"]), ["zh-Hans", "en-US"])
+        XCTAssertEqual(languages(["en-US", "zh-Hans-US"]), ["zh-Hans", "en-US"])
+        XCTAssertEqual(languages(["en-GB", "zh-Hans", "fr"]), ["zh-Hans", "en-US", "fr-FR"])
+        XCTAssertEqual(languages(["en-US", "fr", "zh-Hans"]), ["en-US", "fr-FR", "zh-Hans"])
         XCTAssertEqual(languages(["zh-TW"]), ["zh-Hant", "en-US"])
         XCTAssertEqual(languages(["zh_HK", "ja"]), ["zh-Hant", "ja-JP", "en-US"])
         XCTAssertEqual(languages(["en-US", "ja-JP"]), ["en-US", "ja-JP"])
