@@ -52,6 +52,12 @@
 brew install --cask macshot
 ```
 
+For [macshot Offline](https://formulae.brew.sh/cask/macshot-offline), which omits upload and cloud storage integrations, use the following command instead. Offline has its own update feed.
+
+```bash
+brew install --cask macshot-offline
+```
+
 **Manual:** Download the latest `.dmg` from [Releases](https://github.com/sw33tLie/macshot/releases), open it, drag to `/Applications`.
 
 ---
