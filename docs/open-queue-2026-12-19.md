@@ -25,7 +25,10 @@ The branch incorporates or adapts contributions from #580, #578, #574, #553, #55
 ### Verification
 
 - Xcode 27.3 headless suites passed with 1,112 normal tests and 1,079 Offline tests, no skips. Three additional test-only cases for #581 and #370 were then included in focused reruns, with 28 passing in each variant. Both Release variants built locally with signing disabled.
-- The isolated annotation workflow probe passed 37 checks on the earlier branch before the last cursor and preset refinements. It covered selection, nudging, canvas edges, measurement and project reopen.
+- The latest sandboxed verification passed 60 checks, including all 37 editor workflows. Follow-up regression suites passed 104 normal and 104 Offline tests with no skips. These counts overlap the full suites.
+- Hidden AppKit windows simulated 1× and 2× backing scales. Both exported a 320×180 pixel crop. The saved PNGs measured 72 and 144 DPI respectively and reopened at the expected point sizes. Tests also exercised synthetic display layouts with negative origins.
+- A 20% black swatch rendered as opaque black on every interior pixel of a solid censor at both scales. Checked saved PNG, editor drag file, private clipboard PNG and TIFF, and editable project re-export. Editable projects still contain the original pixels. Share flattened images when redacting.
+- An instrumented countdown reached the capture call in a real AppKit menu tracking loop. The probe stopped before desktop capture. Player volume matched 100%, 25%, 0% and 80% after warm-up with playback suppressed. Physical monitor changes, trackpad momentum, Bluetooth sound and Word layout remain unverified.
 - A standalone Vision process reproduced #562 with the reported technical line. Both English controls matched under either language order. Other scripts keep their existing ordering.
 - The tag parser accepted an invalid version before the change. The local shell check passed two valid and six invalid cases after it. Workflow syntax passed actionlint with ShellCheck disabled. Signing, publishing and live uploads were not exercised.
 - Claude Opus 5.5 at high effort via `claude-pietro2` reviewed each triage decision in batches and reviewed the branch changes. Follow-up checks covered cross-display drag geometry, stale locks, floating dimmers and entering Crop while editing text.

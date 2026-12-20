@@ -199,4 +199,21 @@ final class FloatingThumbnailDragTests: XCTestCase {
             XCTAssertTrue(cancelled)
         }
     }
+
+    func testPartialReversalAndSecondPushPreserveNetSwipeDistance() throws {
+        for left in [false, true] {
+            let view = try makeHoveredThumbnail(dismissesTowardLeft: left)
+            var ends: [CGFloat] = []
+            view.onDismissDragEnded = { ends.append($0) }
+            view.onDismissDragCancelled = { XCTFail("an outward offset remains") }
+            // Overshooting the start clamps to zero. The second push starts there.
+            for (index, dx) in [50, -15, -55, 30, -5].enumerated() {
+                view.handleScrollDismiss(sample: .init(rawDX: CGFloat(left ? -dx : dx), rawDY: 1,
+                    didBegin: index == 0, didEnd: index == 4, hasGesturePhase: true, isTrackpadLike: true),
+                    isOverButton: false)
+            }
+            view.finishScrollDismiss()
+            XCTAssertEqual(ends, [25])
+        }
+    }
 }

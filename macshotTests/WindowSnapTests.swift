@@ -24,4 +24,30 @@ final class WindowSnapTests: XCTestCase {
         XCTAssertEqual(snapped(window(99, floating)), 2)
         XCTAssertEqual(snapped(window(1, Int(CGWindowLevelForKey(.popUpMenuWindow)))), 2)
     }
+
+    func testFloatingWindowOnRearrangedDisplaysUsesDisplayLocalCoordinates() {
+        let primary = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        let left = NSRect(x: -1280, y: 66, width: 1280, height: 720)
+        let above = NSRect(x: 100, y: 982, width: 800, height: 600)
+        let below = NSRect(x: 0, y: -900, width: 1600, height: 900)
+        for frames in [[primary, left, above], [primary, above, left], [primary, below]] {
+            for (index, frame) in frames.enumerated() {
+                let local = NSRect(x: 30, y: 40, width: 200, height: 120)
+                let global = local.offsetBy(dx: frame.minX, dy: frame.minY)
+                let pointer = NSPoint(x: global.midX, y: global.midY)
+                XCTAssertEqual(OverlayDisplayScope.displayIndices(frames: frames, pointer: pointer,
+                    preferredFrame: nil, pointerDisplayOnly: true), [index])
+                let window: [String: Any] = [
+                    kCGWindowNumber as String: 42, kCGWindowOwnerPID as String: 1,
+                    kCGWindowLayer as String: Int(CGWindowLevelForKey(.floatingWindow)),
+                    kCGWindowBounds as String: ["X": global.minX, "Y": primary.height - global.maxY,
+                                                "Width": local.width, "Height": local.height]
+                ]
+                let snap = OverlayView.windowAtPoint(in: [window], screenPoint: pointer,
+                    overlayWindowNumber: 99, windowOrigin: frame.origin,
+                    viewBounds: NSRect(origin: .zero, size: frame.size), screenH: primary.height)
+                XCTAssertEqual(snap?.rect, local)
+            }
+        }
+    }
 }
