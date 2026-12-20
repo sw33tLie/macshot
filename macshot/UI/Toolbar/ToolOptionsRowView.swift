@@ -344,7 +344,7 @@ class ToolOptionsRowView: NSView {
         curX += sliderW + 4
 
         let val = Int(currentVal)
-        let valStr = tool == .loupe ? "\(val)" : "\(val)px"
+        let valStr = tool == .loupe ? "\(val)" : "\(val)pt"
         let labelW: CGFloat = tool == .loupe ? 32 : 28
         let label = NSTextField(labelWithString: valStr)
         label.font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
@@ -1561,7 +1561,7 @@ class ToolOptionsRowView: NSView {
         // for the next capture, whether or not an annotation was being edited.
         if let tool = currentTool { ov.setActiveStrokeWidth(val, for: tool) }
         if let label = viewWithTag(997) as? NSTextField {
-            label.stringValue = currentTool == .loupe ? "\(Int(val))" : "\(Int(val))px"
+            label.stringValue = currentTool == .loupe ? "\(Int(val))" : "\(Int(val))pt"
         }
         ov.needsDisplay = true
     }

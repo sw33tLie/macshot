@@ -5914,6 +5914,31 @@ class OverlayView: NSView {
             }
             ry = max(bounds.minY + 4, ry)
 
+            // On narrow displays neither strip can dodge the other alone.
+            // Move both as a pair, keeping room for the options row and notch.
+            let rowHeight = toolHasOptionsRow ? optRowH : 0
+            let tools = NSRect(x: bx, y: by - rowHeight, width: bottomSize.width,
+                               height: bottomSize.height + rowHeight)
+            let side = NSRect(origin: NSPoint(x: rx, y: ry), size: rightSize)
+            if bottomHasButtons && rightHasButtons && tools.intersects(side) {
+                let gap: CGFloat = 4
+                let safe = bounds.insetBy(dx: gap, dy: gap)
+                let top = topObstructions.filter { $0.maxX > rx && $0.minX < side.maxX }
+                    .reduce(safe.maxY) { min($0, $1.minY - 2) }
+                let lowBar = min(by, top - rightSize.height - gap - bottomSize.height)
+                let highBar = max(by, safe.minY + rightSize.height + gap + rowHeight)
+                let fitsLow = lowBar - rowHeight >= safe.minY
+                let fitsHigh = highBar + bottomSize.height <= safe.maxY &&
+                    !topObstructions.contains { $0.intersects(tools.offsetBy(dx: 0, dy: highBar - by)) }
+                if fitsLow && (!fitsHigh || by - lowBar <= highBar - by) {
+                    by = lowBar
+                    ry = by + bottomSize.height + gap
+                } else if fitsHigh {
+                    by = highBar
+                    ry = by - rowHeight - gap - rightSize.height
+                }
+            }
+
             bottomStrip.frame.origin = NSPoint(x: bx, y: by)
             rightStrip.frame.origin = NSPoint(x: rx, y: ry)
         }
