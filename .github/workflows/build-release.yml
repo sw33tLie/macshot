@@ -619,6 +619,12 @@ jobs:
             sed -i '' "s/v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*/v${VERSION}/" website/index.html
             git add website/index.html
           fi
+          # A project format change must not block delivery of a signed update.
+          if python3 scripts/sync-release-version.py "$VERSION" "$BUILD_NUMBER"; then
+            git add macshot.xcodeproj/project.pbxproj
+          else
+            echo "::warning::Check local app and OCR versions. Project version sync failed."
+          fi
           git add appcast.xml appcast-offline.xml
           git diff --cached --quiet && echo "No changes" || {
             git commit -m "ci: update appcasts for v${VERSION}"
