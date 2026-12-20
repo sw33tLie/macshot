@@ -66,6 +66,29 @@ final class OverlayAutoSelectionTests: XCTestCase {
         }
     }
 
+    func testKeptResolutionStillConstrainsTheNextDragUntilDisabled() {
+        withDefaults(["keepAspectRatio": true, "keepAspectRatioValue": 0,
+                      "preSelectionResolutionPresetKind": nil, "preSelectionResolutionPresetWidth": nil,
+                      "preSelectionResolutionPresetHeight": nil, "openEditorAfterSelection": false]) {
+            let (first, _) = makeOverlay()
+            let (second, _) = makeOverlay(width: 600, height: 400)
+            second.presetSession = first.presetSession
+            first.setPreSelectionPreset(.resolution(w: 320, h: 180))
+            let start = NSPoint(x: 20, y: 20), end = NSPoint(x: 220, y: 180)
+            for _ in 0..<2 {
+                drag(second, from: start, to: end)
+                XCTAssertEqual(second.selectionPixelSize.w, 320)
+                XCTAssertEqual(second.selectionPixelSize.h, 180)
+                XCTAssertNil(second.lockedAspect)
+                second.reset()
+            }
+            second.keepRatioForNextCaptures = false
+            second.reset()
+            drag(second, from: start, to: end)
+            XCTAssertEqual(second.selectionRect.size, NSSize(width: 200, height: 160))
+        }
+    }
+
     func testDefaultPinShortcutAfterDragSelection() {
         withDefaults(["overlayToolShortcuts": nil, "openEditorAfterSelection": false, "keepAspectRatio": false]) {
             let (view, delegate) = makeOverlay()
