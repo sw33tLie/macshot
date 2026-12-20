@@ -2048,7 +2048,7 @@ class Annotation {
     /// Unified censor drawing — dispatches based on censorMode.
     private func drawCensor(in context: NSGraphicsContext) {
         let rect = boundingRect
-        guard rect.width > 4, rect.height > 4 else { return }
+        guard rect.width > 0, rect.height > 0 else { return }
 
         // A solid censor must cover the source even when an older project
         // contains a translucent baked image or the swatch has an alpha value.
@@ -2057,6 +2057,10 @@ class Annotation {
             NSBezierPath(rect: rect).fill()
             return
         }
+
+        // The minimum sampling size only applies to image-based effects.
+        // Thin solid strips must still cover the selected pixels.
+        guard rect.width > 4, rect.height > 4 else { return }
 
         // Baked (finalized) — draw the result
         if let baked = bakedBlurNSImage {

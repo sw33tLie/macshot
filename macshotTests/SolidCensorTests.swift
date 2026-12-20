@@ -80,3 +80,30 @@ final class SolidCensorTests: XCTestCase {
         }
     }
 }
+
+extension SolidCensorTests {
+    @MainActor
+    func testThinSolidRedactionsStayOpaqueInExport() throws {
+        try withDefaults(["imageFormat": "png", "downscaleRetina": false]) {
+            for size in [NSSize(width: 3, height: 40), NSSize(width: 40, height: 4)] {
+                let image = ImageProbe.makeImage(width: 80, height: 80) { context in
+                    context.setFillColor(CGColor(gray: 1, alpha: 1))
+                    context.fill(CGRect(x: 0, y: 0, width: 80, height: 80))
+                }
+                let editor = EditorView(frame: NSRect(origin: .zero, size: image.size))
+                editor.screenshotImage = image
+                editor.applySelection(editor.bounds)
+                let censor = Annotation(tool: .pixelate, startPoint: NSPoint(x: 20, y: 20),
+                                        endPoint: NSPoint(x: 20 + size.width, y: 20 + size.height),
+                                        color: .black, strokeWidth: 1)
+                censor.censorMode = .solid
+                editor.setAnnotations([censor])
+                let exported = try XCTUnwrap(editor.captureSelectedRegion())
+                let png = try XCTUnwrap(ImageEncoder.encode(exported))
+                let pixels = try XCTUnwrap(NSBitmapImageRep(data: png))
+                let color = try XCTUnwrap(pixels.colorAt(x: 21, y: 58)?.usingColorSpace(.sRGB))
+                XCTAssertLessThan(color.redComponent, 0.01)
+            }
+        }
+    }
+}
