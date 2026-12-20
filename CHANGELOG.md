@@ -1,5 +1,26 @@
 # Changelog
 
+## [4.5.0-beta.3] - 2026-12-19
+
+### New
+
+- In Settings → Capture, you can show the capture overlay only on the display under the pointer. Capture Last Area still uses the saved display when available. Thanks @cmdaltctr. (#579, #580)
+- Adjust the volume with the slider under “Play sound on capture”. (#582)
+- Assign a Crop shortcut in Settings → Shortcuts. Press it again in the Editor to switch back to the arrow. Thanks @AwaleSagar. (#478, #521)
+- Press Space while macshot has focus to toggle Auto Scroll during a scrolling capture. (#421)
+
+### Fixed
+
+- Solid censors now stay opaque even when the selected color is translucent. For sharing, export a flattened image. Editable projects retain the original pixels. Thanks @Kianuni. (#583)
+- Pixelate blocks now use a consistent size in points. Thanks @roccolord. (#578)
+- Saved Retina PNGs now include the correct pixel density so apps that read it open them at the intended size. (#584)
+- Aspect ratio and resolution presets now apply to one capture unless you enable Keep. (#581)
+- Window snapping now recognizes floating windows in front of regular windows. (#560)
+- The capture countdown keeps running while a menu is open. (#142)
+- Drag a floating preview from its action buttons, or reverse an edge swipe to cancel dismissal. Thanks @Lemelson. (#552, #553, #554, #555)
+- The pointer stays visible over tool controls when drawing with Pencil or Marker. Thanks @Lemelson. (#550, #551)
+- Improved recognition of mixed Simplified Chinese and English text when English and Simplified Chinese are the first two preferred languages, in that order. (#562)
+
 ## [4.5.0-beta.2] - 2026-11-14
 
 ### New
