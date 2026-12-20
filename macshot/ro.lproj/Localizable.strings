@@ -238,6 +238,7 @@
 "Show snap alignment guides" = "Afișează ghidajele de aliniere";
 "Snap selection edges to image boundaries" = "Aliniază marginile selecției la limitele imaginii";
 "Capture mouse cursor in screenshot" = "Capturează cursorul mouse-ului în captura de ecran";
+"Show capture overlay only on the display under the pointer" = "Afișează stratul de captură doar pe ecranul de sub cursor";
 "Double-click selection to copy" = "Dublu-clic pe selecție pentru a copia";
 "Hide capture instructions" = "Ascunde instrucțiunile de captură";
 "Disable shadow outside selection" = "Dezactivează umbra în afara selecției";
