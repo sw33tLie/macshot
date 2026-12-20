@@ -337,8 +337,8 @@ extension Annotation {
         ann.dimOpacity = c.dimOpacity.isFinite && c.dimOpacity > 0 ? min(1, c.dimOpacity) : 0.55
         if let gidStr = c.groupID { ann.groupID = UUID(uuidString: gidStr) }
         // Legacy captures have seed=0; assign a fresh one so sketchy variation
-        // remains deterministic per-load even for old data.
-        ann.randomSeed = c.randomSeed != 0 ? c.randomSeed : UInt32.random(in: 1...UInt32.max)
+        // and Scramble censors remain deterministic per-load even for old data.
+        ann.randomSeed = c.randomSeed != 0 ? c.randomSeed : AntiAIRedaction.generateSeed()
 
         // Files saved before #257 cached a text image with the old centered
         // glyph stroke. Re-render stroked text through the outside-outline path
