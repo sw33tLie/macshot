@@ -1494,7 +1494,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
         var remaining = seconds
         delayTimer?.invalidate()
-        delayTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] timer in
             remaining -= 1
             if remaining <= 0 {
                 timer.invalidate()
@@ -1508,6 +1508,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                 countdownView.needsDisplay = true
             }
         }
+        // Menus run the main loop in event-tracking mode. A default-mode
+        // timer freezes precisely when the user wants to capture a menu.
+        delayTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     private func removeDelayEscMonitors() {
