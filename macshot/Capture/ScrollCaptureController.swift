@@ -372,6 +372,8 @@ final class ScrollCaptureController {
     /// length limit is reached or matching keeps failing.
     private func startAutoScroll() {
         pendingCaptureTask?.cancel()
+        consecutiveZeroShifts = 0
+        matchNotFoundCount = 0
         autoScrollActive = true
         autoScrollAxis = stitcher?.axis ?? .vertical
         onAutoScrollStarted?()
@@ -476,6 +478,9 @@ final class ScrollCaptureController {
             consecutiveZeroShifts = 0
             return true
         case .noMovement:
+            // A manual gesture normally ends with the same frame the burst
+            // just captured. Pauses between gestures must never end a session.
+            guard automatic else { return false }
             consecutiveZeroShifts += 1
             if hasScrolledOnce && consecutiveZeroShifts >= maxZeroShiftsBeforeStop {
                 stopSession()
