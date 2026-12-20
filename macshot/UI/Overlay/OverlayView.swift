@@ -1335,6 +1335,32 @@ class OverlayView: NSView {
                 oldCanvas: oldPt, newCanvas: oldPt, radius: max(40, currentStampSize / 2))
         }
 
+        // Track cursor for pencil/marker dot preview (canvas space so it scales with zoom)
+        let showDrawingCursor = state == .selected && !isRecording
+            && (currentTool == .pencil || currentTool == .marker)
+            && pointIsInSelection(point) && !isPointOnChrome(point) && !PopoverHelper.isMouseInsidePopover
+        if showDrawingCursor {
+            let canvasPoint = viewToCanvas(point)
+            if canvasPoint != drawingCursorPoint {
+                let oldPt = drawingCursorPoint
+                let oldR = drawingCursorRadius
+                drawingCursorPoint = canvasPoint
+                // Smart marker: query line height at cursor and update preview size
+                if currentTool == .marker && smartMarkerEnabled {
+                    if let handler = toolHandlers[.marker] as? MarkerToolHandler {
+                        handler.ensureOCRCache(canvas: self)
+                        smartMarkerLineHeight = handler.textLineHeight(at: canvasPoint, canvas: self)
+                    }
+                }
+                // Invalidate both old and new positions with the larger radius
+                let newR = drawingCursorRadius
+                let r = max(oldR, newR) + 4
+                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: r)
+            }
+        } else {
+            clearDrawingCursorPreview()
+        }
+
         // Update cursor on every mouse move
         updateCursorForPoint(point)
 
@@ -1375,36 +1401,6 @@ class OverlayView: NSView {
             }
         }
 
-        // Track cursor for pencil/marker dot preview (canvas space so it scales with zoom)
-        let showDrawingCursor = state == .selected && !isRecording
-            && (currentTool == .pencil || currentTool == .marker)
-            && pointIsInSelection(point)
-        if showDrawingCursor {
-            let canvasPoint = viewToCanvas(point)
-            if canvasPoint != drawingCursorPoint {
-                let oldPt = drawingCursorPoint
-                let oldR = drawingCursorRadius
-                drawingCursorPoint = canvasPoint
-                // Smart marker: query line height at cursor and update preview size
-                if currentTool == .marker && smartMarkerEnabled {
-                    if let handler = toolHandlers[.marker] as? MarkerToolHandler {
-                        handler.ensureOCRCache(canvas: self)
-                        smartMarkerLineHeight = handler.textLineHeight(at: canvasPoint, canvas: self)
-                    }
-                }
-                // Invalidate both old and new positions with the larger radius
-                let newR = drawingCursorRadius
-                let r = max(oldR, newR) + 4
-                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: r)
-            }
-        } else if drawingCursorPoint != .zero {
-            let oldPt = drawingCursorPoint
-            let r = drawingCursorRadius + 4
-            drawingCursorPoint = .zero
-            smartMarkerLineHeight = nil
-            invalidateCursorPreview(oldCanvas: oldPt, newCanvas: oldPt, radius: r)
-        }
-
         // Track cursor for color sampler tool (canvas space)
         if state == .selected && currentTool == .colorSampler && !isRecording {
             let canvasPoint = viewToCanvas(point)
@@ -1421,6 +1417,15 @@ class OverlayView: NSView {
         }
 
         // Toolbar hover handled by ToolbarButtonView (real NSView subviews)
+    }
+
+    func clearDrawingCursorPreview() {
+        guard drawingCursorPoint != .zero else { return }
+        let oldPoint = drawingCursorPoint
+        let radius = drawingCursorRadius + 4
+        drawingCursorPoint = .zero
+        smartMarkerLineHeight = nil
+        invalidateCursorPreview(oldCanvas: oldPoint, newCanvas: oldPoint, radius: radius)
     }
 
     // Custom cursors
@@ -1712,10 +1717,16 @@ class OverlayView: NSView {
     }
 
     /// Returns true if the point is over any chrome element (toolbars, options row, popovers, labels).
-    private func isPointOnChrome(_ point: NSPoint) -> Bool {
-        // In editor mode, strips are in chromeParentView — different coordinate space.
-        // Don't check them here; they handle their own hit testing as container subviews.
-        if showToolbars && !isEditorMode {
+    func isPointOnChrome(_ point: NSPoint) -> Bool {
+        if isEditorMode, let parent = chromeParentView, isDescendant(of: parent) {
+            let chromePoint = convert(point, to: parent)
+            if showToolbars {
+                if let strip = bottomStripView, !strip.isHidden, strip.frame.contains(chromePoint) { return true }
+                if let strip = rightStripView, !strip.isHidden, strip.frame.contains(chromePoint) { return true }
+                if let row = toolOptionsRowView, !row.isHidden, row.frame.contains(chromePoint) { return true }
+            }
+            if let bar = findTopBar(), !bar.isHidden, bar.frame.contains(chromePoint) { return true }
+        } else if showToolbars && !isEditorMode {
             // Use the shared OVERLAY-space rects, valid in both themes: in normal
             // mode they equal the strip frames; in glass mode the strips live in
             // panels (frame is panel-local), so the rects are the only truth.
