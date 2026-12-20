@@ -64,6 +64,24 @@ final class HistoryTransactionTests: XCTestCase {
         XCTAssertEqual(probes.map { ImageProbe.describePixel(bitmap: savedPixels, x: $0.x, y: $0.y) }, originalColors)
     }
 
+    func testRecentMenuThumbnailTracksEditsWhenCallerHoldsAnOlderEntry() async throws {
+        let history = history()
+        history.add(image: ImageProbe.quadrantImage(width: 80, height: 40))
+        await history.waitUntilIdle()
+        let entry = try XCTUnwrap(history.entries.first)
+        let first = try XCTUnwrap(history.loadThumbnail(for: entry))
+        XCTAssertIdentical(first, history.loadThumbnail(for: entry))
+        history.updateEntry(id: entry.id, compositedImage: ImageProbe.quadrantImage(width: 40, height: 80),
+                            rawImage: nil, annotations: nil)
+        await history.waitUntilIdle()
+        let edited = try XCTUnwrap(history.loadThumbnail(for: entry))
+        XCTAssertGreaterThan(first.size.width, first.size.height)
+        XCTAssertGreaterThan(edited.size.height, edited.size.width)
+        history.removeEntry(id: entry.id)
+        await history.waitUntilIdle()
+        XCTAssertNil(history.loadThumbnail(for: entry))
+    }
+
     func testRetinaCaptureKeepsLogicalSizeAndSharpBoundedCaches() async throws {
         let history = history()
         let image = ImageProbe.quadrantImage(width: 960, height: 640)
