@@ -117,6 +117,7 @@ enum CensorMode: Int, CaseIterable {
     case blur = 1
     case solid = 2
     case erase = 3
+    case scramble = 4
 
     var label: String {
         switch self {
@@ -124,6 +125,7 @@ enum CensorMode: Int, CaseIterable {
         case .blur: return "Blur"
         case .solid: return "Solid"
         case .erase: return "Erase"
+        case .scramble: return "Scramble"
         }
     }
 }
@@ -151,7 +153,19 @@ class Annotation {
     var pressures: [CGFloat]?  // per-point pressure (parallel to points), nil = uniform width
     var sourceImage: NSImage?    // for pixelate: temporary reference during drawing (cleared after bake)
     var sourceImageBounds: NSRect = .zero  // the bounds the image was drawn into
-    var bakedBlurNSImage: NSImage?    // baked result for pixelate/blur (NSImage avoids CGImage flip issues)
+    var bakedBlurNSImage: NSImage? {  // baked result for pixelate/blur (NSImage avoids CGImage flip issues)
+        didSet {
+            invalidateValidatedScrambleCache()
+        }
+    }
+    private weak var validatedScrambleSource: NSImage?
+    private weak var validatedScrambleFirstRep: NSImageRep?
+    private var validatedScrambleRepCount: Int = -1
+    private var validatedScrambleSourceSize: NSSize = .zero
+    private var cachedValidatedScrambleImage: NSImage?
+    private var hasValidatedScrambleBake: Bool = false
+    /// Count of opaque-bitmap validations executed on this annotation's Scramble bakes.
+    private(set) var scrambleBakeValidationCount: Int = 0
     var outlineGlowImage: NSImage?   // cached selection outline glow (invalidated on move/change)
     var outlineGlowRect: NSRect = .zero  // the rect the cached glow covers
     var textImage: NSImage?   // snapshot of the NSTextView at commit time — drawn as-is, no coord math
@@ -217,10 +231,10 @@ class Annotation {
     var fontFamilyName: String?       // font family for text (nil = system default)
     var outlineColor: NSColor?        // shape/arrow/line outline color (nil = no outline)
     /// Stable per-annotation seed for deterministic procedural variation
-    /// (e.g. the sketchy arrow style's wobble offsets). Seeded on creation,
-    /// preserved across clone/codable so the same arrow renders identically
-    /// across redraws and reloads.
-    var randomSeed: UInt32 = UInt32.random(in: 1...UInt32.max)
+    /// (e.g. sketchy arrow wobble offsets and `CensorMode.scramble` tiles).
+    /// Seeded from kernel CSPRNG on creation and preserved across clone/codable
+    /// so the same annotation renders identically across redraws and reloads.
+    var randomSeed: UInt32 = AntiAIRedaction.generateSeed()
     /// Magnification factor for loupe annotations.
     var loupeMagnification: CGFloat = 2.0
     /// Rooted-magnifier source circle (#197). When non-nil, the loupe is a
@@ -252,6 +266,7 @@ class Annotation {
         c.points = points
         c.pressures = pressures
         c.bakedBlurNSImage = bakedBlurNSImage
+        c.copyValidatedScrambleCache(from: self)
         c.textImage = textImage
         c.textDrawRect = textDrawRect
         c.fontSize = fontSize
@@ -322,6 +337,7 @@ class Annotation {
         textDrawRect = src.textDrawRect
         rotation = src.rotation
         censorMode = src.censorMode
+        randomSeed = src.randomSeed
         // A snapshot's bake already matches the geometry and settings being
         // restored. Re-baking instead would need `sourceImage`, which censors
         // restored from history/projects or moved over from the overlay don't
@@ -333,6 +349,7 @@ class Annotation {
             if bakedBlurNSImage == nil { bakeLoupe() }
         } else if tool == .pixelate || tool == .blur {
             bakedBlurNSImage = src.bakedBlurNSImage
+            copyValidatedScrambleCache(from: src)
             if bakedBlurNSImage == nil { bakePixelate() }
         }
         measureInPoints = src.measureInPoints
@@ -1998,6 +2015,19 @@ class Annotation {
             return
         }
 
+        // Scramble mode: zero-information CSPRNG-seeded mosaic adapted to exterior background
+        if mode == .scramble {
+            guard rect.width > 0, rect.height > 0, let sourceImage else { return }
+            bakedBlurNSImage = AntiAIRedaction.bakeScramble(
+                rect: rect,
+                sourceImage: sourceImage,
+                sourceImageBounds: sourceImageBounds,
+                seed: randomSeed
+            )
+            _ = validatedOpaqueScrambleImage()
+            return
+        }
+
         guard let _ = sourceImage, let regionImage = cropRegionFromSource() else { return }
         guard let tiffData = regionImage.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiffData),
@@ -2058,6 +2088,26 @@ class Annotation {
             return
         }
 
+        // Scramble must also cover thin strips (<= 4 pt), round outward in
+        // destination pixel coordinates so partially covered fractional edges
+        // never antialias against underlying pixels, and fall back to an opaque
+        // fill whenever a bake is missing, empty, or non-opaque.
+        if censorMode == .scramble {
+            let cgCtx = context.cgContext
+            let alignedRect = AntiAIRedaction.outwardPixelAlignedRect(rect, in: cgCtx)
+            context.saveGraphicsState()
+            cgCtx.setShouldAntialias(false)
+            cgCtx.interpolationQuality = .none
+            context.imageInterpolation = .none
+            cgCtx.setFillColor(AntiAIRedaction.opaqueFallbackColor.cgColor)
+            cgCtx.fill(alignedRect)
+            if let usable = validatedOpaqueScrambleImage() {
+                usable.draw(in: alignedRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            }
+            context.restoreGraphicsState()
+            return
+        }
+
         // The minimum sampling size only applies to image-based effects.
         // Thin solid strips must still cover the selected pixels.
         guard rect.width > 4, rect.height > 4 else { return }
@@ -2082,6 +2132,8 @@ class Annotation {
             // Subtle crosshatch pattern to indicate erase area
             NSColor(white: 0.5, alpha: 0.2).setFill()
             NSBezierPath(rect: rect).fill()
+        case .scramble:
+            return  // handled before the baked image
         }
 
         let border = NSBezierPath(rect: rect)
@@ -2090,6 +2142,63 @@ class Annotation {
         border.setLineDash(pattern, count: 2, phase: 0)
         NSColor.white.withAlphaComponent(censorMode == .blur ? 0.7 : 0.5).setStroke()
         border.stroke()
+    }
+
+    private func invalidateValidatedScrambleCache() {
+        validatedScrambleSource = nil
+        validatedScrambleFirstRep = nil
+        validatedScrambleRepCount = -1
+        validatedScrambleSourceSize = .zero
+        cachedValidatedScrambleImage = nil
+        hasValidatedScrambleBake = false
+    }
+
+    private func copyValidatedScrambleCache(from src: Annotation) {
+        guard src.hasValidatedScrambleBake, src.validatedScrambleSource === bakedBlurNSImage else {
+            return
+        }
+        validatedScrambleSource = src.validatedScrambleSource
+        validatedScrambleFirstRep = src.validatedScrambleFirstRep
+        validatedScrambleRepCount = src.validatedScrambleRepCount
+        validatedScrambleSourceSize = src.validatedScrambleSourceSize
+        cachedValidatedScrambleImage = src.cachedValidatedScrambleImage
+        hasValidatedScrambleBake = true
+    }
+
+    /// Validates `bakedBlurNSImage` once per bake and caches the verified opaque
+    /// image until `bakedBlurNSImage` (or its representations/size) changes.
+    private func validatedOpaqueScrambleImage() -> NSImage? {
+        guard let image = bakedBlurNSImage else {
+            if hasValidatedScrambleBake {
+                invalidateValidatedScrambleCache()
+            }
+            return nil
+        }
+        let reps = image.representations
+        let firstRep = reps.first
+        let srcSize = image.size
+        if hasValidatedScrambleBake,
+           validatedScrambleSource === image,
+           validatedScrambleRepCount == reps.count,
+           validatedScrambleFirstRep === firstRep,
+           validatedScrambleSourceSize == srcSize {
+            return cachedValidatedScrambleImage
+        }
+
+        scrambleBakeValidationCount += 1
+        let verified: NSImage?
+        if let cg = AntiAIRedaction.validatedOpaqueCGImage(from: image) {
+            verified = NSImage(cgImage: cg, size: srcSize)
+        } else {
+            verified = nil
+        }
+        validatedScrambleSource = image
+        validatedScrambleFirstRep = firstRep
+        validatedScrambleRepCount = reps.count
+        validatedScrambleSourceSize = srcSize
+        cachedValidatedScrambleImage = verified
+        hasValidatedScrambleBake = true
+        return verified
     }
 
     /// Highlight (spotlight) only draws its own thin border — the dimming of the
