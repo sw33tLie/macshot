@@ -14,7 +14,10 @@ final class ResolutionPresetTests: XCTestCase {
             // Upgrading with a stale lock must not constrain the first capture.
             XCTAssertEqual(view.activePreSelectionPreset, .freeform)
             for preset in [OverlayView.PreSelectionPreset.ratio(16.0 / 9), .resolution(w: 800, h: 600)] {
+                let otherDisplay = OverlayView()
+                otherDisplay.presetSession = view.presetSession
                 view.setPreSelectionPreset(preset)
+                XCTAssertEqual(otherDisplay.activePreSelectionPreset, preset)
                 XCTAssertEqual(view.activePreSelectionPreset, preset)
                 view.reset()
                 XCTAssertEqual(view.activePreSelectionPreset, .freeform)
@@ -24,6 +27,7 @@ final class ResolutionPresetTests: XCTestCase {
                 view.reset()
                 XCTAssertEqual(view.activePreSelectionPreset, preset)
                 XCTAssertEqual(OverlayView().activePreSelectionPreset, preset)
+                if case .ratio(let ratio) = preset { XCTAssertEqual(view.lockedAspect, ratio) }
                 view.keepRatioForNextCaptures = false
                 view.reset()
                 XCTAssertEqual(view.activePreSelectionPreset, .freeform)

@@ -132,6 +132,9 @@ extension OverlayView {
                     width: appKitRect.width,
                     height: appKitRect.height
                 )
+                // Full-display floating layers can be click-through dimmers.
+                if info[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.floatingWindow)),
+                   viewRect.contains(viewBounds) { continue }
                 let candidate = WindowSnapCandidate(
                     rect: viewRect.intersection(viewBounds),
                     windowID: CGWindowID(winNum),

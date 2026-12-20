@@ -273,6 +273,10 @@ class OverlayWindowController {
         }
     }
 
+    func usePresetSession(_ session: OverlayView.PresetSession) {
+        overlayView?.presetSession = session
+    }
+
     /// Whether the user has started or finished a selection on this display.
     var hasSelection: Bool {
         guard let state = overlayView?.state else { return false }

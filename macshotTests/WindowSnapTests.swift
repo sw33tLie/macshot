@@ -20,6 +20,7 @@ final class WindowSnapTests: XCTestCase {
         XCTAssertEqual(snapped(window(1, floating, owner: pid)), 2)
         XCTAssertEqual(snapped(window(1, floating, alpha: 0)), 2)
         XCTAssertEqual(snapped(window(1, floating, side: 8)), 2)
+        XCTAssertEqual(snapped(window(1, floating, side: 400)), 2)
         XCTAssertEqual(snapped(window(99, floating)), 2)
         XCTAssertEqual(snapped(window(1, Int(CGWindowLevelForKey(.popUpMenuWindow)))), 2)
     }

@@ -1570,10 +1570,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             from: screens, pointer: mouseLocation, preferredFrame: restoreFrame)
 
         var controllers: [OverlayWindowController] = []
+        let presetSession = OverlayView.PresetSession()
         for screen in overlayScreens {
             let controller = measureCaptureTiming("acquire pooled overlay") {
                 pooledController(for: screen)
             }
+            controller.usePresetSession(presetSession)
             controller.overlayDelegate = self
             if let trace = captureTimingTrace {
                 controller.timingMark = { label in trace.mark(label) }

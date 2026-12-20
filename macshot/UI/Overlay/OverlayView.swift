@@ -1069,7 +1069,7 @@ class OverlayView: NSView {
             let current = activePreSelectionPreset
             UserDefaults.standard.set(newValue, forKey: "keepAspectRatio")
             // Keep the current capture intact even when persistence is disabled.
-            sessionPreset = newValue ? .freeform : current
+            presetSession.preset = newValue ? .freeform : current
             storePreSelectionPreset(newValue ? current : .freeform)
         }
     }
@@ -1078,7 +1078,11 @@ class OverlayView: NSView {
         get { CGFloat(UserDefaults.standard.double(forKey: "keepAspectRatioValue")) }
         set { UserDefaults.standard.set(Double(newValue), forKey: "keepAspectRatioValue") }
     }
-    private var sessionPreset: PreSelectionPreset = .freeform
+    /// Shared only by the displays participating in one capture.
+    final class PresetSession {
+        var preset: PreSelectionPreset = .freeform
+    }
+    var presetSession = PresetSession()
 
     enum PreSelectionPreset: Equatable {
         case freeform
@@ -2985,7 +2989,7 @@ class OverlayView: NSView {
     }
 
     var activePreSelectionPreset: PreSelectionPreset {
-        guard keepRatioForNextCaptures else { return sessionPreset }
+        guard keepRatioForNextCaptures else { return presetSession.preset }
         switch preSelectionPresetStorageKind {
         case .freeform:
             return .freeform
@@ -3116,7 +3120,7 @@ class OverlayView: NSView {
         if keepRatioForNextCaptures {
             storePreSelectionPreset(preset)
         } else {
-            sessionPreset = preset
+            presetSession.preset = preset
         }
         lockedAspect = activePreSelectionRatio
         if state == .selected {
@@ -8755,6 +8759,7 @@ class OverlayView: NSView {
         switch action {
         case .tool(.crop):
             guard isEditorMode else { return }
+            commitTextFieldIfNeeded()
             currentTool = currentTool == .crop ? .arrow : .crop
             rebuildToolbarLayout()
             needsDisplay = true
@@ -10871,8 +10876,7 @@ class OverlayView: NSView {
     }
 
     func reset() {
-        sessionPreset = .freeform
-        lockedAspect = nil
+        presetSession = PresetSession()
         state = .idle
         selectionRect = .zero
         selectionIsWindowSnap = false
