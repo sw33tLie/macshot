@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.5.0-beta.4] - 2026-12-19
+
+### Fixed
+
+- **Scroll capture** can stitch wide pages again. Scroll sideways first to make Auto Scroll move right. Thanks @972579. (#507)
+- Auto Scroll now keeps going when a spinner or other animation prevents the page from settling. Pausing between manual scrolls no longer ends the capture. (#113)
+- **Capture Last Area** keeps the previous selection when you cancel a new one. Press R before drawing a selection to restore it. (#304)
+- Solid redactions now cover very thin strips in exported images. Recheck older exports if you used a strip four points wide or narrower. Editable projects still contain the original image.
+- The toolbars now move apart on narrow displays. Stroke widths are labeled in points to match how they render on Retina displays. (#379, #541)
+- MacShot now registers as an alternate video viewer to reduce the chance of taking over MP4 and M4V files. Existing default app choices may persist. Thanks @RRiiiccckkk. (#546, #561)
+
 ## [4.5.0-beta.3] - 2026-12-19
 
 ### New
