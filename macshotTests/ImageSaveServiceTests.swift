@@ -166,6 +166,42 @@ final class ImageSaveServiceTests: XCTestCase {
         XCTAssertEqual(widths.sorted(), Array(10..<22))
     }
 
+    // MARK: - Screenshot metadata
+
+    /// Spotlight and screenshot organizers (e.g. ones that rename new
+    /// screenshots) only treat a file as a screenshot when it carries the
+    /// attribute macOS's own tool writes.
+    func testSavedScreenshotIsMarkedAsAScreenCaptureByDefault() {
+        withDefaults(["imageFormat": "png", "downscaleRetina": false,
+                      ScreenCaptureMetadata.userDefaultsKey: nil]) {
+            XCTAssertTrue(save(ImageProbe.solidImage(), as: "marked.png"))
+        }
+        XCTAssertTrue(ScreenCaptureMetadata.isMarked(directory.appendingPathComponent("marked.png")))
+    }
+
+    func testTurningTheSettingOffLeavesSavedImagesUnmarked() {
+        withDefaults(["imageFormat": "png", "downscaleRetina": false,
+                      ScreenCaptureMetadata.userDefaultsKey: false]) {
+            XCTAssertTrue(save(ImageProbe.solidImage(), as: "plain.png"))
+        }
+        XCTAssertFalse(ScreenCaptureMetadata.isMarked(directory.appendingPathComponent("plain.png")))
+    }
+
+    func testSaveAsIsMarkedToo() throws {
+        let destination = directory.appendingPathComponent("save-as.png")
+        let finished = expectation(description: "save as")
+        try withDefaults(["imageFormat": "png", "downscaleRetina": false,
+                          ScreenCaptureMetadata.userDefaultsKey: nil]) {
+            let prepared = try ImageEncoder.PreparedImage(ImageProbe.solidImage())
+            ImageSaveService.writePreparedImage(prepared, to: destination, chooseAvailableName: false) { success in
+                XCTAssertTrue(success)
+                finished.fulfill()
+            }
+        }
+        wait(for: [finished], timeout: 5)
+        XCTAssertTrue(ScreenCaptureMetadata.isMarked(destination))
+    }
+
     func testFailedSaveAsPreservesExistingFile() throws {
         let destination = directory.appendingPathComponent("existing.png")
         let original = Data("original destination remains intact".utf8)

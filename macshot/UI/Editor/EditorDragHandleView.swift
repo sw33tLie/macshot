@@ -167,6 +167,8 @@ final class EditorDragHandleView: NSView, NSDraggingSource {
         let url = TmpScratchDirectory.makeURL(filename: FilenameFormatter.defaultImageFilename())
         do {
             try data.write(to: url, options: .atomic)
+            // Finder keeps extended attributes when the drop copies the file.
+            if ScreenCaptureMetadata.isEnabled { ScreenCaptureMetadata.mark(url) }
             return url
         } catch {
             return nil

@@ -877,6 +877,8 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
 
         let tempURL = TmpScratchDirectory.makeURL(filename: FilenameFormatter.defaultImageFilename())
         do { try encodedData.write(to: tempURL) } catch { return }
+        // Finder keeps extended attributes when the drop copies the file.
+        if ScreenCaptureMetadata.isEnabled { ScreenCaptureMetadata.mark(tempURL) }
 
         let draggingItem = NSDraggingItem(pasteboardWriter: tempURL as NSURL)
         draggingItem.setDraggingFrame(view.bounds, contents: image)
