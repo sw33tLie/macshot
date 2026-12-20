@@ -134,11 +134,49 @@ enum LaunchCleanup {
         LegacyClipboardTmpDirectoryCleaner(),
     ]
 
+    /// Cleaners safe to re-run while macshot stays open for hours/days so
+    /// drag/share scratch files don't pile up in the sandbox container and
+    /// attract macOS CacheDelete (`0xBADDD15C`) terminations.
+    static let periodic: [LaunchCleaner] = [
+        TmpFileCleaner(),
+        ScratchDirectoryCleaner(),
+    ]
+
+    private static let periodicTimer = PeriodicSweepTimer()
+
+    /// Disable the default on-disk URLCache so routine network requests don't
+    /// accumulate purgeable files in the sandbox container's Library/Caches.
+    static func configureZeroDiskURLCache(memoryCapacity: Int = 4 * 1024 * 1024) {
+        URLCache.shared.removeAllCachedResponses()
+        URLCache.shared = URLCache(memoryCapacity: memoryCapacity, diskCapacity: 0)
+    }
+
     /// Run every cleaner off the main thread. Safe to call from
     /// `applicationDidFinishLaunching`.
     static func runAll() {
+        run(cleaners: all)
+    }
+
+    /// Run the long-session scratch cleaners off the main thread.
+    static func runPeriodicNow() {
+        run(cleaners: periodic)
+    }
+
+    /// Periodically sweep expired scratch files while macshot runs in the
+    /// background. Uses a 60s leeway so timers coalesce and don't wake the CPU.
+    static func schedulePeriodicSweep(interval: TimeInterval = 15 * 60) {
+        periodicTimer.start(interval: interval) {
+            run(cleaners: periodic)
+        }
+    }
+
+    static func stopPeriodicSweep() {
+        periodicTimer.stop()
+    }
+
+    private static func run(cleaners: [LaunchCleaner]) {
         DispatchQueue.global(qos: .utility).async {
-            for cleaner in all {
+            for cleaner in cleaners {
                 let result = cleaner.sweep()
                 #if DEBUG
                 if result.removed > 0 {
@@ -147,6 +185,32 @@ enum LaunchCleanup {
                 #endif
             }
         }
+    }
+}
+
+private final class PeriodicSweepTimer: @unchecked Sendable {
+    private let lock = NSLock()
+    private let queue = DispatchQueue(label: "macshot.cleanup.periodic", qos: .utility)
+    private var timer: DispatchSourceTimer?
+
+    func start(interval: TimeInterval, action: @escaping @Sendable () -> Void) {
+        guard interval > 0 else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        timer?.cancel()
+        let source = DispatchSource.makeTimerSource(queue: queue)
+        let repeating = DispatchTimeInterval.seconds(max(1, Int(interval.rounded())))
+        source.schedule(deadline: .now() + repeating, repeating: repeating, leeway: .seconds(60))
+        source.setEventHandler(handler: action)
+        source.resume()
+        timer = source
+    }
+
+    func stop() {
+        lock.lock()
+        defer { lock.unlock() }
+        timer?.cancel()
+        timer = nil
     }
 }
 

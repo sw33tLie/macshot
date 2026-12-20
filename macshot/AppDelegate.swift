@@ -307,10 +307,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
         migrateFilenameTemplateIfNeeded()
 
+        // Keep the sandbox container's Caches/tmp footprint minimal so macOS
+        // CacheDeleteAppContainerCaches (0xBADDD15C) has less reason to target
+        // macshot while idle under disk pressure.
+        LaunchCleanup.configureZeroDiskURLCache()
+
         // Reclaim disk from stale tmp leftovers (cancelled recordings,
         // legacy clipboard PNGs, share-sheet scratch). Runs off the main
-        // thread so it can't delay launch.
+        // thread so it can't delay launch, then repeats periodically so
+        // drag/share scratch files don't accumulate across long sessions.
         LaunchCleanup.runAll()
+        LaunchCleanup.schedulePeriodicSweep()
 
         // Force-init the history singleton so its launch-time orphan
         // prune runs even if the user doesn't take a screenshot this
@@ -651,6 +658,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             controller.tearDown()
         }
         overlayControllerPool.removeAll()
+        LaunchCleanup.stopPeriodicSweep()
         HotkeyManager.shared.unregister()
         DistributedNotificationCenter.default().removeObserver(self)
         if macshotSignalLogFd >= 0 {
