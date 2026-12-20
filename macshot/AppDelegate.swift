@@ -2994,6 +2994,7 @@ extension AppDelegate: OverlayWindowControllerDelegate {
     }
 
     func overlayDidRequestStartRecording(_ controller: OverlayWindowController, rect: NSRect, screen: NSScreen) {
+        controller.rememberSelection()
         recordingScreenRect = rect
         recordingScreen = screen
 
@@ -3819,6 +3820,7 @@ extension AppDelegate: OverlayWindowControllerDelegate {
     }
 
     private func handleScrollCaptureCompleted(finalImage: NSImage?) {
+        if finalImage != nil { scrollCaptureOverlayController?.rememberSelection() }
         scrollCapturePreviewPanel?.close()
         scrollCapturePreviewPanel = nil
         scrollCaptureOverlayController?.setScrollCaptureState(isActive: false)
