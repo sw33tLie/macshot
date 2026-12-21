@@ -5,6 +5,36 @@ import XCTest
 /// the selection to proportions that don't match what the menu says.
 final class ResolutionPresetTests: XCTestCase {
 
+    @MainActor
+    func testPreSelectionPresetsRespectKeepRatioAcrossCaptures() {
+        withDefaults(["keepAspectRatio": false, "keepAspectRatioValue": 0,
+                      "preSelectionResolutionPresetKind": 2, "preSelectionResolutionPresetAspect": 1.5,
+                      "preSelectionResolutionPresetWidth": nil, "preSelectionResolutionPresetHeight": nil]) {
+            let view = OverlayView()
+            // Upgrading with a stale lock must not constrain the first capture.
+            XCTAssertEqual(view.activePreSelectionPreset, .freeform)
+            for preset in [OverlayView.PreSelectionPreset.ratio(16.0 / 9), .resolution(w: 800, h: 600)] {
+                let otherDisplay = OverlayView()
+                otherDisplay.presetSession = view.presetSession
+                view.setPreSelectionPreset(preset)
+                XCTAssertEqual(otherDisplay.activePreSelectionPreset, preset)
+                XCTAssertEqual(view.activePreSelectionPreset, preset)
+                view.reset()
+                XCTAssertEqual(view.activePreSelectionPreset, .freeform)
+                XCTAssertNil(view.lockedAspect)
+                view.setPreSelectionPreset(preset)
+                view.keepRatioForNextCaptures = true
+                view.reset()
+                XCTAssertEqual(view.activePreSelectionPreset, preset)
+                XCTAssertEqual(OverlayView().activePreSelectionPreset, preset)
+                if case .ratio(let ratio) = preset { XCTAssertEqual(view.lockedAspect, ratio) }
+                view.keepRatioForNextCaptures = false
+                view.reset()
+                XCTAssertEqual(view.activePreSelectionPreset, .freeform)
+            }
+        }
+    }
+
     func testEveryRatioLabelMatchesItsValue() throws {
         for preset in ResolutionPresetCatalog.ratios {
             guard case .ratio(let label, let value) = preset else { continue }

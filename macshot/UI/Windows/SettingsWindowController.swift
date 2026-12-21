@@ -61,6 +61,8 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var pinPlacementPopup: NSPopUpButton!
     private var copySoundCheckbox: NSButton!
     private var magnifierModePopup: NSPopUpButton!
+    private let soundVolumeSlider = NSSlider()
+    private let soundVolumeLabel = NSTextField(labelWithString: "")
     // rememberSelectionCheckbox removed — selection is always saved for "Capture Last Area"
     private var rememberToolCheckbox: NSButton!
     private var startCapturesInMoveModeCheckbox: NSButton!
@@ -93,6 +95,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var boundarySnapCheckbox: NSButton!
     private var browserElementSnapCheckbox: NSButton!
     private var captureCursorCheckbox: NSButton!
+    private var overlayPointerDisplayOnlyCheckbox: NSButton!
     private var doubleClickToCopyCheckbox: NSButton!
     private var hideCaptureInstructionsCheckbox: NSButton!
     private var disableSelectionShadowCheckbox: NSButton!
@@ -850,6 +853,10 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
             target: self,
             action: #selector(browserElementSnapChanged(_:)))
         captureCursorCheckbox = NSButton(checkboxWithTitle: L("Capture mouse cursor in screenshot"), target: self, action: #selector(captureCursorChanged(_:)))
+        overlayPointerDisplayOnlyCheckbox = NSButton(
+            checkboxWithTitle: L("Show capture overlay only on the display under the pointer"),
+            target: self,
+            action: #selector(overlayPointerDisplayOnlyChanged(_:)))
         doubleClickToCopyCheckbox = NSButton(checkboxWithTitle: L("Double-click selection to copy"), target: self, action: #selector(doubleClickToCopyChanged(_:)))
         hideCaptureInstructionsCheckbox = NSButton(checkboxWithTitle: L("Hide capture instructions"), target: self, action: #selector(hideCaptureInstructionsChanged(_:)))
         disableSelectionShadowCheckbox = NSButton(checkboxWithTitle: L("Disable shadow outside selection"), target: self, action: #selector(disableSelectionShadowChanged(_:)))
@@ -867,8 +874,19 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         filenameTemplatePreview.textColor = .secondaryLabelColor
         filenameTemplatePreview.lineBreakMode = .byTruncatingMiddle
 
-        for cb in [openEditorAfterSelectionCheckbox!, copySoundCheckbox!, startCapturesInMoveModeCheckbox!, rememberToolCheckbox!, thumbnailCheckbox!] {
-            stack.addArrangedSubview(indented(cb))
+        soundVolumeSlider.minValue = 0
+        soundVolumeSlider.maxValue = 100
+        soundVolumeSlider.target = self
+        soundVolumeSlider.action = #selector(soundVolumeChanged(_:))
+        soundVolumeSlider.setAccessibilityLabel(copySoundCheckbox.title)
+        soundVolumeSlider.widthAnchor.constraint(equalToConstant: 112).isActive = true
+        soundVolumeLabel.alignment = .right
+        soundVolumeLabel.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        let volumeRow = NSStackView(views: [soundVolumeSlider, soundVolumeLabel])
+        volumeRow.alignment = .centerY
+        for control: NSView in [openEditorAfterSelectionCheckbox!, copySoundCheckbox!, volumeRow,
+                                startCapturesInMoveModeCheckbox!, rememberToolCheckbox!, thumbnailCheckbox!] {
+            stack.addArrangedSubview(indented(control))
             stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
         }
 
@@ -974,6 +992,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
 
         stack.addArrangedSubview(indented(captureCursorCheckbox))
+        stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
+
+        stack.addArrangedSubview(indented(overlayPointerDisplayOnlyCheckbox))
         stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
 
         stack.addArrangedSubview(indented(doubleClickToCopyCheckbox))
@@ -2792,6 +2813,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
 
         let copySound = UserDefaults.standard.object(forKey: "playCopySound") as? Bool ?? true
         copySoundCheckbox.state = copySound ? .on : .off
+        soundVolumeSlider.isEnabled = copySound
+        soundVolumeSlider.integerValue = Int((CaptureSound.volume * 100).rounded())
+        soundVolumeLabel.stringValue = "\(soundVolumeSlider.integerValue)%"
 
         // rememberSelectionCheckbox removed
 
@@ -2847,6 +2871,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         showToolShortcutsInTooltipsCheckbox.state = UserDefaults.standard.bool(forKey: "showToolShortcutsInTooltips") ? .on : .off
 
         captureCursorCheckbox.state = UserDefaults.standard.bool(forKey: "captureCursor") ? .on : .off
+        overlayPointerDisplayOnlyCheckbox.state = OverlayDisplayScope.pointerDisplayOnly ? .on : .off
         doubleClickToCopyCheckbox.state = (UserDefaults.standard.object(forKey: "doubleClickToCopy") as? Bool ?? true) ? .on : .off
         hideCaptureInstructionsCheckbox.state = UserDefaults.standard.bool(forKey: "hideCaptureInstructions") ? .on : .off
         disableSelectionShadowCheckbox.state = UserDefaults.standard.bool(forKey: "disableSelectionOutsideShadow") ? .on : .off
@@ -3018,6 +3043,11 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     }
     @objc private func copySoundChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "playCopySound")
+        soundVolumeSlider.isEnabled = sender.state == .on
+    }
+    @objc private func soundVolumeChanged(_ sender: NSSlider) {
+        CaptureSound.volume = Float(sender.integerValue) / 100
+        soundVolumeLabel.stringValue = "\(sender.integerValue)%"
     }
     @objc private func startCapturesInMoveModeChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: OverlayView.startCapturesInMoveModeKey)
@@ -3496,6 +3526,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     }
     @objc private func captureCursorChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "captureCursor")
+    }
+    @objc private func overlayPointerDisplayOnlyChanged(_ sender: NSButton) {
+        UserDefaults.standard.set(sender.state == .on, forKey: OverlayDisplayScope.userDefaultsKey)
     }
     @objc private func doubleClickToCopyChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "doubleClickToCopy")

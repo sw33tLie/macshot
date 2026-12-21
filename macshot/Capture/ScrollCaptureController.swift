@@ -7,40 +7,34 @@ import ScreenCaptureKit
 ///
 /// - **`CGWindowListCreateImage`** for on-demand frame capture — each grab is a
 ///   complete, compositor-finished snapshot. No stream management, no stale frames.
-/// - **TIFF byte-by-byte comparison** — two consecutive identical TIFF representations
-///   = content has truly stopped rendering. Zero tolerance, no false positives.
-/// - **Timer-driven `captureAndCompare`** on a dedicated serial queue — consistent
-///   timing, no main-thread contention.
+/// - **Bounded settling** — use matching TIFFs when possible and pass the
+///   last usable frame to the matcher when the page keeps animating.
 /// - **Incremental stitching** — `ScrollStitcher` appends only the new rows of
 ///   each frame, keeping memory bounded (no storing all raw strips).
 /// - **Row matching that ignores what doesn't scroll** — `ScrollFrameMatcher`
 ///   aligns only the columns that move, cancels fixed backgrounds and leaves out
 ///   navbars (opaque or translucent) and pinned banners.
-/// - **`matchNotFoundCount`** tracking — surfaces errors to the user via callbacks
-///   instead of silently failing.
+/// - **Bounded retries** — stop auto-scroll when repeated frames add nothing.
 /// - **Programmatic scrolling** via `CGEventCreateScrollWheelEvent2`.
 /// - **Sticky content appears once** — new rows are taken from just above a
 ///   pinned bottom banner, so headers stay at the top and banners at the end;
 ///   fixed sidebars beside the scrolling column are cropped away.
 /// - **Continuous grabs while scrolling** — frames are taken every 50 ms during
 ///   a scroll, so a mouse wheel's large silent jumps can't outrun the overlap.
-/// - **Max height: 30,000 pixels** (configurable via UserDefaults).
+/// - **Either axis** — `ScrollCaptureStitcher` measures each frame vertically
+///   and (transposed) horizontally until the first strip is appended, then
+///   locks to that axis; auto-scroll follows a horizontal lock.
+/// - **Max length: 30,000 pixels** along the scroll axis (configurable via
+///   UserDefaults, `scrollMaxHeight`).
 @MainActor
 final class ScrollCaptureController {
 
     // MARK: - Public state
 
     private(set) var stripCount: Int = 0
-    private(set) var stitchedImage: CGImage?
     private(set) var stitchedPixelSize: CGSize = .zero
     private(set) var isActive: Bool = false
     private var isCancelled: Bool = false
-
-    /// Current estimated total height of the final image (points).
-    var estimatedTotalHeight: CGFloat {
-        guard let merged = stitcher?.image else { return 0 }
-        return CGFloat(merged.height) / backingScale
-    }
 
     // MARK: - Callbacks
 
@@ -70,8 +64,7 @@ final class ScrollCaptureController {
     private let captureQueue = DispatchQueue(label: "macshot.scrollcapture", qos: .userInitiated)
 
     // Frame state
-    private var lastComparedTIFF: Data?  // TIFF of last settled frame for byte comparison
-    private var stitcher: ScrollStitcher?
+    private var stitcher: ScrollCaptureStitcher?
 
     // Match tracking
     private var matchNotFoundCount: Int = 0
@@ -88,6 +81,13 @@ final class ScrollCaptureController {
     // Auto-scroll
     private(set) var autoScrollActive: Bool = false
     private var autoScrollTask: Task<Void, Never>?
+    /// The wheel the auto-scroll posts on: horizontal only when the capture was
+    /// already locked horizontal (by manual scrolling) when auto-scroll began.
+    private var autoScrollAxis: ScrollAxis = .vertical
+
+    // Scroll event direction, accumulated until the stitcher decides the axis
+    private var scrolledX: CGFloat = 0
+    private var scrolledY: CGFloat = 0
 
     // Manual scroll throttle
     private let manualCaptureInterval: TimeInterval = 0.05
@@ -144,20 +144,21 @@ final class ScrollCaptureController {
 
         // Capture first settled frame
         guard let firstFrame = await captureSettledFrame() else {
-            if !isCancelled { onSessionDone?(nil) }
+            if !isCancelled { stopSession() }
             return
         }
         guard !isCancelled else { return }
 
         isActive = true
-        stitcher = ScrollStitcher(firstFrame: firstFrame, handlesPinnedContent: frozenDetectionEnabled)
+        stitcher = ScrollCaptureStitcher(firstFrame: firstFrame, handlesPinnedContent: frozenDetectionEnabled)
+        scrolledX = 0
+        scrolledY = 0
         matchNotFoundCount = 0
         didReportFirstMatch = false
         hasScrolledOnce = false
         consecutiveZeroShifts = 0
         stripCount = 1
 
-        stitchedImage = firstFrame
         stitchedPixelSize = CGSize(width: CGFloat(firstFrame.width), height: CGFloat(firstFrame.height))
         emitPreview()
         onStripAdded?(stripCount)
@@ -311,15 +312,25 @@ final class ScrollCaptureController {
     }
 
     /// Captures a settled frame: grabs frames until two consecutive TIFF representations
-    /// match byte-for-byte. Used for initial capture and manual scroll mode.
-    private func captureSettledFrame() async -> CGImage? {
+    /// match byte-for-byte. Animation may prevent an exact match, so offer the
+    /// last usable frame to the matcher instead of treating movement as failure.
+    private func captureSettledFrame(automatic: Bool = false) async -> CGImage? {
+        await settledFrame(timeout: isActive ? 0.45 : 2.4) {
+            guard !self.isCancelled, !automatic || (self.isActive && self.autoScrollActive) else { return nil }
+            return self.captureFrame()
+        }
+    }
+
+    func settledFrame(timeout: TimeInterval, capture: () -> CGImage?) async -> CGImage? {
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var previousTIFF: Data? = nil
         var previousCG: CGImage? = nil
         var waitNs: UInt64 = 10_000_000  // 10ms
 
         for _ in 0..<30 {
-            guard !isCancelled else { return nil }
-            guard let cg = captureFrame() else {
+            guard !isCancelled, !Task.isCancelled else { return nil }
+            if ProcessInfo.processInfo.systemUptime >= deadline { break }
+            guard let cg = capture() else {
                 try? await Task.sleep(nanoseconds: 30_000_000)
                 continue
             }
@@ -330,7 +341,7 @@ final class ScrollCaptureController {
                     cont.resume(returning: bitmapRep.tiffRepresentation)
                 }
             }
-            guard !isCancelled else { return nil }
+            guard !isCancelled, !Task.isCancelled else { return nil }
             guard let currentTIFF = tiffData else {
                 try? await Task.sleep(nanoseconds: waitNs)
                 waitNs = min(waitNs * 3 / 2, 80_000_000)
@@ -338,7 +349,6 @@ final class ScrollCaptureController {
             }
 
             if let prevTIFF = previousTIFF, currentTIFF == prevTIFF {
-                lastComparedTIFF = currentTIFF
                 return cg
             }
 
@@ -348,13 +358,24 @@ final class ScrollCaptureController {
             waitNs = min(waitNs * 3 / 2, 80_000_000)
         }
 
-        return previousCG
+        return isCancelled || Task.isCancelled ? nil : previousCG
     }
 
     // MARK: - Auto-scroll
 
+    /// Starts posting synthetic scroll-wheel events at the capture region and
+    /// stitching after each burst. Warps the pointer to the region's centre and
+    /// activates the target app so the events reach it. Scrolls right instead
+    /// of down when the capture is already locked horizontal; otherwise down,
+    /// keeping that wheel even if the frames then lock horizontal (the page
+    /// evidently maps it sideways). No return value; runs until stopped, the
+    /// length limit is reached or matching keeps failing.
     private func startAutoScroll() {
+        pendingCaptureTask?.cancel()
+        consecutiveZeroShifts = 0
+        matchNotFoundCount = 0
         autoScrollActive = true
+        autoScrollAxis = stitcher?.axis ?? .vertical
         onAutoScrollStarted?()
 
         let primaryScreenH = NSScreen.screens.first?.frame.height ?? screen.frame.height
@@ -387,22 +408,15 @@ final class ScrollCaptureController {
         }
     }
 
-    /// Core auto-scroll loop: scroll → captureAndCompare → repeat.
+    /// Core auto-scroll loop: scroll → captureAndCompare → repeat, on the
+    /// `autoScrollAxis` wheel. Stops the session (delivering the image) after
+    /// too many failed matches, at the length limit, or when the page stops
+    /// moving. No return value.
+    /// - Parameters:
+    ///   - linesPerTick: lines per synthetic wheel event.
+    ///   - burstCount: wheel events posted before each settled capture.
     private func autoScrollLoop(linesPerTick: Int32, burstCount: Int) async {
-        while isActive && autoScrollActive {
-            // Post scroll event(s)
-            for _ in 0..<burstCount {
-                if let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
-                                       wheel1: -linesPerTick, wheel2: 0, wheel3: 0) {
-                    // Post at the session tap, not the HID tap. Mouse utilities
-                    // such as Mac Mouse Fix and LinearMouse rewrite wheel
-                    // events at the HID tap and would apply the user's "reverse
-                    // direction" setting to this synthetic event too, scrolling
-                    // the page up instead of down (#186).
-                    event.post(tap: .cgSessionEventTap)
-                }
-            }
-
+        while isActive && autoScrollActive && !Task.isCancelled {
             // captureAndCompare: settle, capture, compare, stitch.
             // `isCapturing` serializes this against a manual settledCapture
             // that may still be running — both mutate the stitcher and
@@ -411,10 +425,27 @@ final class ScrollCaptureController {
                 try? await Task.sleep(nanoseconds: 20_000_000)
                 continue
             }
+            // Post scroll event(s): wheel 1 is vertical (negative scrolls
+            // down), wheel 2 horizontal (negative scrolls right).
+            let horizontal = autoScrollAxis == .horizontal
+            for _ in 0..<burstCount {
+                if let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: horizontal ? 2 : 1,
+                                       wheel1: horizontal ? 0 : -linesPerTick,
+                                       wheel2: horizontal ? -linesPerTick : 0, wheel3: 0) {
+                    // Post at the session tap, not the HID tap. Mouse utilities
+                    // such as Mac Mouse Fix and LinearMouse rewrite wheel
+                    // events at the HID tap and would apply the user's "reverse
+                    // direction" setting to this synthetic event too, scrolling
+                    // the page up instead of down, or left instead of right (#186).
+                    event.post(tap: .cgSessionEventTap)
+                }
+            }
+
             isCapturing = true
-            let success = await captureAndCompare()
+            let success = await captureAndCompare(automatic: true)
             isCapturing = false
 
+            guard isActive, autoScrollActive, !Task.isCancelled else { return }
             if !success {
                 matchNotFoundCount += 1
                 if matchNotFoundCount >= maxMatchNotFound {
@@ -425,12 +456,10 @@ final class ScrollCaptureController {
                 matchNotFoundCount = 0
             }
 
-            // Check max height
-            if let merged = stitcher?.image, maxScrollHeight > 0 {
-                if merged.height >= maxScrollHeight {
-                    stopSession()
-                    return
-                }
+            // Check max length along the scroll axis
+            if let stitcher, maxScrollHeight > 0, stitcher.length >= maxScrollHeight {
+                stopSession()
+                return
             }
 
             // Small breathing room
@@ -438,56 +467,20 @@ final class ScrollCaptureController {
         }
     }
 
-    /// The core capture-and-compare cycle.
-    /// Waits for pixel-perfect settlement via TIFF comparison, then computes the scroll
-    /// offset via Vision and merges new content into the accumulated image.
-    /// Returns true if a match was found, false if no shift detected.
-    private func captureAndCompare() async -> Bool {
-        // Initial delay for scroll animation to begin
-        try? await Task.sleep(nanoseconds: 50_000_000)  // 50ms
-
-        // Wait for settlement: poll frames until two consecutive TIFFs match
-        var previousTIFF: Data? = nil
-        var settledCG: CGImage? = nil
-        var waitNs: UInt64 = 12_000_000
-
-        for _ in 0..<30 {
-            guard isActive else { return false }
-
-            guard let cg = captureFrame() else {
-                try? await Task.sleep(nanoseconds: 30_000_000)
-                continue
-            }
-
-            let tiffData: Data? = await withCheckedContinuation { cont in
-                captureQueue.async {
-                    let bitmapRep = NSBitmapImageRep(cgImage: cg)
-                    cont.resume(returning: bitmapRep.tiffRepresentation)
-                }
-            }
-            guard let currentTIFF = tiffData else {
-                try? await Task.sleep(nanoseconds: waitNs)
-                waitNs = min(waitNs * 3 / 2, 80_000_000)
-                continue
-            }
-
-            if let prevTIFF = previousTIFF, currentTIFF == prevTIFF {
-                settledCG = cg
-                lastComparedTIFF = currentTIFF
-                break
-            }
-
-            previousTIFF = currentTIFF
-            try? await Task.sleep(nanoseconds: waitNs)
-            waitNs = min(waitNs * 3 / 2, 80_000_000)
-        }
-
-        guard let currentFrame = settledCG else { return false }
+    /// Stop detection uses actual image growth, even when a blinking
+    /// cursor or spinner keeps the page from becoming pixel-identical.
+    private func captureAndCompare(automatic: Bool) async -> Bool {
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        guard let currentFrame = await captureSettledFrame(automatic: automatic),
+              isActive, autoScrollActive == automatic, !Task.isCancelled else { return false }
         switch process(currentFrame) {
         case .appended:
             consecutiveZeroShifts = 0
             return true
         case .noMovement:
+            // A manual gesture normally ends with the same frame the burst
+            // just captured. Pauses between gestures must never end a session.
+            guard automatic else { return false }
             consecutiveZeroShifts += 1
             if hasScrolledOnce && consecutiveZeroShifts >= maxZeroShiftsBeforeStop {
                 stopSession()
@@ -500,7 +493,6 @@ final class ScrollCaptureController {
 
     // MARK: - Stitching
 
-    /// Feeds a frame to the stitcher and reports new strips.
     /// The mouse pointer's area in a captured frame (pixels, top-left origin),
     /// generous enough for the large accessibility pointer sizes.
     private func pointerRect(in frame: CGImage) -> CGRect? {
@@ -512,17 +504,34 @@ final class ScrollCaptureController {
         return CGRect(x: x - 8 * scale, y: y - 8 * scale, width: 48 * scale, height: 56 * scale)
     }
 
+    /// The axis the user's scrolling points to, for the stitcher's tie-break
+    /// while the axis is undecided: the auto-scroll wheel while it runs,
+    /// otherwise whichever of the accumulated manual deltas is larger. Nil
+    /// before any scroll event.
+    private var preferredAxis: ScrollAxis? {
+        if autoScrollActive { return autoScrollAxis }
+        guard scrolledX + scrolledY > 0 else { return nil }
+        return scrolledX > scrolledY ? .horizontal : .vertical
+    }
+
+    /// Feeds a frame to the stitcher and reports new strips: on an append it
+    /// updates `stripCount` and the stitched image/size, emits a preview and
+    /// calls `onStripAdded`.
+    /// - Parameter frame: a just-captured frame of the capture region.
+    /// - Returns: the stitcher's outcome; `.noMatch` before the session starts.
     private func process(_ frame: CGImage) -> ScrollStitcher.Outcome {
         guard let stitcher else { return .noMatch }
-        let outcome = stitcher.add(frame, pointer: pointerRect(in: frame))
+        let outcome = stitcher.add(frame, pointer: pointerRect(in: frame), preferredAxis: preferredAxis)
         if outcome == .appended {
             hasScrolledOnce = true
             stripCount += 1
             didReportFirstMatch = true
-            stitchedImage = stitcher.image
-            stitchedPixelSize = CGSize(width: CGFloat(stitcher.image.width), height: CGFloat(stitcher.image.height))
+            stitchedPixelSize = stitcher.pixelSize
             emitPreview()
             onStripAdded?(stripCount)
+            if maxScrollHeight > 0, stitcher.length >= maxScrollHeight {
+                stopSession()
+            }
         }
         return outcome
     }
@@ -547,12 +556,14 @@ final class ScrollCaptureController {
 
     // MARK: - Manual scroll
 
+    /// Watches scroll-wheel events in every app (and macshot itself, passing
+    /// them on unchanged) to drive grabs while the user scrolls. No return value.
     private func startManualScrollMonitors() {
-        scrollMonitorGlobal = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] _ in
-            self?.onManualScrollEvent()
+        scrollMonitorGlobal = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            self?.onManualScrollEvent(event)
         }
         scrollMonitorLocal = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            self?.onManualScrollEvent()
+            self?.onManualScrollEvent(event)
             return event
         }
     }
@@ -561,12 +572,21 @@ final class ScrollCaptureController {
     /// per notch and then animates the page silently. Grabbing only on events
     /// let a fast wheel move the page past the overlap between grabs (#484), so
     /// keep grabbing on a timer until the page has been still for a moment.
-    private func onManualScrollEvent() {
-        guard isActive else { return }
+    /// - Parameter event: the scroll event; until the stitcher decides the
+    ///   axis its deltas are accumulated as the tie-break for `preferredAxis`
+    ///   (Shift + wheel and sideways trackpad swipes arrive as X deltas).
+    private func onManualScrollEvent(_ event: NSEvent) {
+        guard isActive, !autoScrollActive else { return }
+        if stitcher?.axis == nil {
+            scrolledX += abs(event.scrollingDeltaX)
+            scrolledY += abs(event.scrollingDeltaY)
+        }
+        pendingCaptureTask?.cancel()
         lastScrollEventTime = ProcessInfo.processInfo.systemUptime
         settlementTimer?.invalidate(); settlementTimer = nil
         guard burstTimer == nil else { return }
         grabAndProcess()
+        guard isActive else { return }
         burstTimer = Timer.scheduledTimer(withTimeInterval: manualCaptureInterval, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self, self.isActive else { timer.invalidate(); return }
@@ -578,7 +598,7 @@ final class ScrollCaptureController {
                                                                 repeats: false) { [weak self] _ in
                         MainActor.assumeIsolated {
                             guard let self else { return }
-                            Task { @MainActor in await self.settledCapture() }
+                            self.pendingCaptureTask = Task { @MainActor in await self.settledCapture() }
                         }
                     }
                     return
@@ -597,19 +617,19 @@ final class ScrollCaptureController {
         _ = process(currentFrame)
     }
 
-    /// Final settled capture after scrolling stops — uses full TIFF settlement.
+    /// Final settled capture after manual scrolling stops.
     private func settledCapture() async {
-        guard isActive, !isCapturing else { return }
+        guard isActive, !isCapturing, !Task.isCancelled else { return }
         isCapturing = true
         defer { isCapturing = false }
 
-        let _ = await captureAndCompare()
+        _ = await captureAndCompare(automatic: false)
     }
 
     // MARK: - Preview
 
     private func emitPreview() {
-        guard let cg = stitcher?.image, let callback = onPreviewUpdated else { return }
+        guard let callback = onPreviewUpdated, let cg = stitcher?.preview else { return }
         let ptSize = CGSize(width: CGFloat(cg.width) / backingScale,
                             height: CGFloat(cg.height) / backingScale)
         callback(NSImage(cgImage: cg, size: ptSize))

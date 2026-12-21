@@ -13,6 +13,15 @@ nonisolated final class CaptureSound: @unchecked Sendable {
 
     static let shared = CaptureSound(start: CaptureSound.playerStart())
 
+    static var volume: Float {
+        get {
+            guard let value = UserDefaults.standard.object(forKey: "captureSoundVolume") as? NSNumber,
+                  value.floatValue.isFinite else { return 1 }
+            return min(1, max(0, value.floatValue))
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "captureSoundVolume") }
+    }
+
     private let queue = DispatchQueue(label: "com.sw33tlie.macshot.capture-sound", qos: .userInitiated)
     /// Runs on `queue`: (re)starts the sound from the beginning, or only
     /// prepares it when `prepareOnly` is true.
@@ -59,6 +68,7 @@ nonisolated final class CaptureSound: @unchecked Sendable {
             }
             player.stop()
             player.currentTime = 0
+            player.volume = volume
             player.play()
         }
     }

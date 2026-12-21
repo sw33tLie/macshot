@@ -5,6 +5,20 @@ import XCTest
 /// playback waits for the audio device, which took ~9 s on a slow device.
 final class CaptureSoundTests: XCTestCase {
 
+    func testCaptureVolumeDefaultsToFullAndClampsImportedSettings() {
+        withDefaults(["captureSoundVolume": nil]) {
+            XCTAssertEqual(CaptureSound.volume, 1)
+            CaptureSound.volume = 0.25
+            XCTAssertEqual(CaptureSound.volume, 0.25)
+            CaptureSound.volume = 0
+            XCTAssertEqual(CaptureSound.volume, 0)
+            CaptureSound.volume = 2
+            XCTAssertEqual(CaptureSound.volume, 1)
+            CaptureSound.volume = -1
+            XCTAssertEqual(CaptureSound.volume, 0)
+        }
+    }
+
     /// A start that blocks for a long time (a slow audio device) must not
     /// delay `play()`'s caller.
     @MainActor

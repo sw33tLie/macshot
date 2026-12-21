@@ -286,7 +286,7 @@ class OverlayView: NSView {
     /// Last tool the user explicitly picked — persisted across app launches.
     private static var lastUsedTool: AnnotationTool = {
         if let raw = UserDefaults.standard.object(forKey: "lastUsedTool") as? Int,
-           let tool = AnnotationTool(rawValue: raw) {
+           let tool = AnnotationTool(rawValue: raw), tool != .crop {
             return tool
         }
         return .arrow
@@ -323,7 +323,7 @@ class OverlayView: NSView {
             hasChosenCaptureTool = true
             if currentTool != .measure { isAwaitingMeasureReference = false }
             // Persist drawing tool choices; skip transient/mode tools
-            if OverlayView.shouldRememberLastTool && currentTool != .select && currentTool != .loupe {
+            if OverlayView.shouldRememberLastTool && currentTool != .select && currentTool != .loupe && currentTool != .crop {
                 OverlayView.lastUsedTool = currentTool
                 UserDefaults.standard.set(currentTool.rawValue, forKey: "lastUsedTool")
             }
@@ -947,6 +947,8 @@ class OverlayView: NSView {
             switch action {
             case .cancel: self.overlayDelegate?.overlayViewDidRequestCancelScrollCapture()
             case .stop: self.overlayDelegate?.overlayViewDidRequestStopScrollCapture()
+            case .toggleAutoScroll:
+                if !event.isARepeat { self.overlayDelegate?.overlayViewDidRequestToggleAutoScroll() }
             case .stopAndCopy: self.overlayDelegate?.overlayViewDidRequestCopyScrollCapture()
             }
             return true
@@ -980,14 +982,15 @@ class OverlayView: NSView {
         needsDisplay = true
     }
 
-    enum ScrollCaptureKeyAction: Equatable { case cancel, stop, stopAndCopy }
+    enum ScrollCaptureKeyAction: Equatable { case cancel, stop, stopAndCopy, toggleAutoScroll }
 
     /// What a key does while a scroll capture runs: Escape cancels, Return or
     /// Enter stops like the Stop button, ⌘C stops and copies the stitched
-    /// image. Everything else passes through.
+    /// image. Space toggles Auto Scroll while macshot has focus.
     static func scrollCaptureKeyAction(for event: NSEvent) -> ScrollCaptureKeyAction? {
         switch event.keyCode {
         case 53: return .cancel
+        case 49: return KeyboardShortcutMatcher.modifiers(in: event).isEmpty ? .toggleAutoScroll : nil
         case 36, 76: return KeyboardShortcutMatcher.modifiers(in: event).isEmpty ? .stop : nil
         default:
             return KeyboardShortcutMatcher.matches(event, character: "c", modifiers: .command) ? .stopAndCopy : nil
@@ -1075,14 +1078,26 @@ class OverlayView: NSView {
     /// Stored in UserDefaults so a new selection starts already constrained.
     var keepRatioForNextCaptures: Bool {
         get { UserDefaults.standard.bool(forKey: "keepAspectRatio") }
-        set { UserDefaults.standard.set(newValue, forKey: "keepAspectRatio") }
+        set {
+            let current = activePreSelectionPreset
+            UserDefaults.standard.set(newValue, forKey: "keepAspectRatio")
+            // Keep the current capture intact even when persistence is disabled.
+            presetSession.preset = newValue ? .freeform : current
+            storePreSelectionPreset(newValue ? current : .freeform)
+        }
     }
     /// The persisted ratio value. Zero means freeform/no locked ratio.
     private var persistedAspect: CGFloat {
         get { CGFloat(UserDefaults.standard.double(forKey: "keepAspectRatioValue")) }
         set { UserDefaults.standard.set(Double(newValue), forKey: "keepAspectRatioValue") }
     }
-    private enum PreSelectionPreset {
+    /// Shared only by the displays participating in one capture.
+    final class PresetSession {
+        var preset: PreSelectionPreset = .freeform
+    }
+    var presetSession = PresetSession()
+
+    enum PreSelectionPreset: Equatable {
         case freeform
         case ratio(CGFloat)
         case resolution(w: Int, h: Int)
@@ -1342,6 +1357,32 @@ class OverlayView: NSView {
                 oldCanvas: oldPt, newCanvas: oldPt, radius: max(40, currentStampSize / 2))
         }
 
+        // Track cursor for pencil/marker dot preview (canvas space so it scales with zoom)
+        let showDrawingCursor = state == .selected && !isRecording
+            && (currentTool == .pencil || currentTool == .marker)
+            && pointIsInSelection(point) && !isPointOnChrome(point) && !PopoverHelper.isMouseInsidePopover
+        if showDrawingCursor {
+            let canvasPoint = viewToCanvas(point)
+            if canvasPoint != drawingCursorPoint {
+                let oldPt = drawingCursorPoint
+                let oldR = drawingCursorRadius
+                drawingCursorPoint = canvasPoint
+                // Smart marker: query line height at cursor and update preview size
+                if currentTool == .marker && smartMarkerEnabled {
+                    if let handler = toolHandlers[.marker] as? MarkerToolHandler {
+                        handler.ensureOCRCache(canvas: self)
+                        smartMarkerLineHeight = handler.textLineHeight(at: canvasPoint, canvas: self)
+                    }
+                }
+                // Invalidate both old and new positions with the larger radius
+                let newR = drawingCursorRadius
+                let r = max(oldR, newR) + 4
+                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: r)
+            }
+        } else {
+            clearDrawingCursorPreview()
+        }
+
         // Update cursor on every mouse move
         updateCursorForPoint(point)
 
@@ -1382,36 +1423,6 @@ class OverlayView: NSView {
             }
         }
 
-        // Track cursor for pencil/marker dot preview (canvas space so it scales with zoom)
-        let showDrawingCursor = state == .selected && !isRecording
-            && (currentTool == .pencil || currentTool == .marker)
-            && pointIsInSelection(point)
-        if showDrawingCursor {
-            let canvasPoint = viewToCanvas(point)
-            if canvasPoint != drawingCursorPoint {
-                let oldPt = drawingCursorPoint
-                let oldR = drawingCursorRadius
-                drawingCursorPoint = canvasPoint
-                // Smart marker: query line height at cursor and update preview size
-                if currentTool == .marker && smartMarkerEnabled {
-                    if let handler = toolHandlers[.marker] as? MarkerToolHandler {
-                        handler.ensureOCRCache(canvas: self)
-                        smartMarkerLineHeight = handler.textLineHeight(at: canvasPoint, canvas: self)
-                    }
-                }
-                // Invalidate both old and new positions with the larger radius
-                let newR = drawingCursorRadius
-                let r = max(oldR, newR) + 4
-                invalidateCursorPreview(oldCanvas: oldPt, newCanvas: canvasPoint, radius: r)
-            }
-        } else if drawingCursorPoint != .zero {
-            let oldPt = drawingCursorPoint
-            let r = drawingCursorRadius + 4
-            drawingCursorPoint = .zero
-            smartMarkerLineHeight = nil
-            invalidateCursorPreview(oldCanvas: oldPt, newCanvas: oldPt, radius: r)
-        }
-
         // Track cursor for color sampler tool (canvas space)
         if state == .selected && currentTool == .colorSampler && !isRecording {
             let canvasPoint = viewToCanvas(point)
@@ -1428,6 +1439,15 @@ class OverlayView: NSView {
         }
 
         // Toolbar hover handled by ToolbarButtonView (real NSView subviews)
+    }
+
+    func clearDrawingCursorPreview() {
+        guard drawingCursorPoint != .zero else { return }
+        let oldPoint = drawingCursorPoint
+        let radius = drawingCursorRadius + 4
+        drawingCursorPoint = .zero
+        smartMarkerLineHeight = nil
+        invalidateCursorPreview(oldCanvas: oldPoint, newCanvas: oldPoint, radius: radius)
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -1725,10 +1745,16 @@ class OverlayView: NSView {
     }
 
     /// Returns true if the point is over any chrome element (toolbars, options row, popovers, labels).
-    private func isPointOnChrome(_ point: NSPoint) -> Bool {
-        // In editor mode, strips are in chromeParentView — different coordinate space.
-        // Don't check them here; they handle their own hit testing as container subviews.
-        if showToolbars && !isEditorMode {
+    func isPointOnChrome(_ point: NSPoint) -> Bool {
+        if isEditorMode, let parent = chromeParentView, isDescendant(of: parent) {
+            let chromePoint = convert(point, to: parent)
+            if showToolbars {
+                if let strip = bottomStripView, !strip.isHidden, strip.frame.contains(chromePoint) { return true }
+                if let strip = rightStripView, !strip.isHidden, strip.frame.contains(chromePoint) { return true }
+                if let row = toolOptionsRowView, !row.isHidden, row.frame.contains(chromePoint) { return true }
+            }
+            if let bar = findTopBar(), !bar.isHidden, bar.frame.contains(chromePoint) { return true }
+        } else if showToolbars && !isEditorMode {
             // Use the shared OVERLAY-space rects, valid in both themes: in normal
             // mode they equal the strip frames; in glass mode the strips live in
             // panels (frame is panel-local), so the rects are the only truth.
@@ -2923,19 +2949,7 @@ class OverlayView: NSView {
             return ResolutionPresetsView.Row(title: preset.label, isSelected: selected) { [weak self] in
                 PopoverHelper.dismiss()
                 guard let self else { return }
-                // A choice made on an active selection only persists into the
-                // next capture when "keep ratio for next captures" is on. When
-                // it's off, apply to the current selection but clear any
-                // pre-selection preset so the next capture starts freeform.
-                if self.keepRatioForNextCaptures {
-                    if let aspect = preset.aspectValue {
-                        self.setPreSelectionPreset(.ratio(aspect))
-                    } else {
-                        self.setPreSelectionPreset(.freeform)
-                    }
-                } else {
-                    self.setPreSelectionPreset(.freeform)
-                }
+                self.setPreSelectionPreset(preset.aspectValue.map(PreSelectionPreset.ratio) ?? .freeform)
                 self.applyLockedAspect(preset.aspectValue)
                 self.persistRatioIfNeeded()
             }
@@ -2953,12 +2967,7 @@ class OverlayView: NSView {
                 PopoverHelper.dismiss()
                 guard let self else { return }
                 let aspect = self.currentSelectionAspect ?? curAspect
-                // Persist for the next capture only when keep-ratio is on.
-                if self.keepRatioForNextCaptures {
-                    self.setPreSelectionPreset(.ratio(aspect))
-                } else {
-                    self.setPreSelectionPreset(.freeform)
-                }
+                self.setPreSelectionPreset(.ratio(aspect))
                 self.applyLockedAspect(aspect)
                 self.persistRatioIfNeeded()
             }
@@ -2974,14 +2983,7 @@ class OverlayView: NSView {
             return ResolutionPresetsView.Row(title: preset.label, isSelected: preSelectionPreset(activePreset, selects: preset)) { [weak self] in
                 PopoverHelper.dismiss()
                 guard let self else { return }
-                // Same rule for fixed resolutions: only persist for the next
-                // capture when keep-ratio is on; otherwise this resolution
-                // applies to the current selection only.
-                if self.keepRatioForNextCaptures {
-                    self.setPreSelectionPreset(.resolution(w: w, h: h))
-                } else {
-                    self.setPreSelectionPreset(.freeform)
-                }
+                self.setPreSelectionPreset(.resolution(w: w, h: h))
                 self.applyLockedAspect(nil)
                 self.applyPixelSize(w: w, h: h)
                 self.persistRatioIfNeeded()
@@ -3019,7 +3021,8 @@ class OverlayView: NSView {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.preSelectionPresetKindKey) }
     }
 
-    private var activePreSelectionPreset: PreSelectionPreset {
+    var activePreSelectionPreset: PreSelectionPreset {
+        guard keepRatioForNextCaptures else { return presetSession.preset }
         switch preSelectionPresetStorageKind {
         case .freeform:
             return .freeform
@@ -3031,7 +3034,7 @@ class OverlayView: NSView {
             let h = UserDefaults.standard.integer(forKey: Self.preSelectionPresetHeightKey)
             return w > 0 && h > 0 ? .resolution(w: w, h: h) : .freeform
         case .inherited:
-            return keepRatioForNextCaptures && persistedAspect > 0 ? .ratio(persistedAspect) : .freeform
+            return persistedAspect > 0 ? .ratio(persistedAspect) : .freeform
         }
     }
 
@@ -3129,21 +3132,30 @@ class OverlayView: NSView {
         showPreSelectionResolutionPresets(from: sender)
     }
 
-    private func setPreSelectionPreset(_ preset: PreSelectionPreset) {
+    private func storePreSelectionPreset(_ preset: PreSelectionPreset) {
         switch preset {
         case .freeform:
             preSelectionPresetStorageKind = .freeform
-            lockedAspect = nil
+            persistedAspect = 0
         case .ratio(let aspect):
             preSelectionPresetStorageKind = .ratio
             UserDefaults.standard.set(Double(aspect), forKey: Self.preSelectionPresetAspectKey)
-            lockedAspect = aspect
+            persistedAspect = aspect
         case .resolution(let w, let h):
             preSelectionPresetStorageKind = .resolution
             UserDefaults.standard.set(w, forKey: Self.preSelectionPresetWidthKey)
             UserDefaults.standard.set(h, forKey: Self.preSelectionPresetHeightKey)
-            lockedAspect = nil
+            persistedAspect = 0
         }
+    }
+
+    func setPreSelectionPreset(_ preset: PreSelectionPreset) {
+        if keepRatioForNextCaptures {
+            storePreSelectionPreset(preset)
+        } else {
+            presetSession.preset = preset
+        }
+        lockedAspect = activePreSelectionRatio
         if state == .selected {
             refreshResolutionAndToolbarLayout()
         }
@@ -3191,11 +3203,6 @@ class OverlayView: NSView {
         view.onToggleKeepRatio = { [weak self] on in
             guard let self else { return }
             self.keepRatioForNextCaptures = on
-            if on, case .ratio(let aspect) = self.activePreSelectionPreset {
-                self.persistedAspect = aspect
-            } else if !on {
-                self.persistedAspect = 0
-            }
             self.refreshResolutionAndToolbarLayout()
         }
         view.build()
@@ -3891,6 +3898,22 @@ class OverlayView: NSView {
         .text, .number, .measure,
     ]
 
+    /// The unified censor tool only uses the current color in Solid mode.
+    static func magnifierAppliesPickedColor(to tool: AnnotationTool, censorMode: CensorMode) -> Bool {
+        if tool == .pixelate { return censorMode == .solid }
+        return magnifierColorTools.contains(tool)
+    }
+
+    private var magnifierAppliesPickedColor: Bool {
+        let mode: CensorMode
+        if let editingAnnotation, editingAnnotation.tool == .pixelate {
+            mode = editingAnnotation.censorMode
+        } else {
+            mode = CensorMode(rawValue: UserDefaults.standard.integer(forKey: "censorMode")) ?? .pixelate
+        }
+        return Self.magnifierAppliesPickedColor(to: currentTool, censorMode: mode)
+    }
+
     /// Whether the magnifier panel should be on screen right now. Fully derived —
     /// draw/tracking read it fresh every time, so state changes (text editing,
     /// recording, mouse leaving) never leave a stale panel behind.
@@ -4045,7 +4068,7 @@ class OverlayView: NSView {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
 
-        if state == .selected, Self.magnifierColorTools.contains(currentTool) {
+        if state == .selected, magnifierAppliesPickedColor {
             currentColor = sample.color
             currentColorOpacity = 1.0
             OverlayView.lastUsedOpacity = 1.0
@@ -6196,6 +6219,31 @@ class OverlayView: NSView {
                 ry = min(ry, obstruction.minY - rightSize.height - 2)
             }
             ry = max(bounds.minY + 4, ry)
+
+            // On narrow displays neither strip can dodge the other alone.
+            // Move both as a pair, keeping room for the options row and notch.
+            let rowHeight = toolHasOptionsRow ? optRowH : 0
+            let tools = NSRect(x: bx, y: by - rowHeight, width: bottomSize.width,
+                               height: bottomSize.height + rowHeight)
+            let side = NSRect(origin: NSPoint(x: rx, y: ry), size: rightSize)
+            if bottomHasButtons && rightHasButtons && tools.intersects(side) {
+                let gap: CGFloat = 4
+                let safe = bounds.insetBy(dx: gap, dy: gap)
+                let top = topObstructions.filter { $0.maxX > rx && $0.minX < side.maxX }
+                    .reduce(safe.maxY) { min($0, $1.minY - 2) }
+                let lowBar = min(by, top - rightSize.height - gap - bottomSize.height)
+                let highBar = max(by, safe.minY + rightSize.height + gap + rowHeight)
+                let fitsLow = lowBar - rowHeight >= safe.minY
+                let fitsHigh = highBar + bottomSize.height <= safe.maxY &&
+                    !topObstructions.contains { $0.intersects(tools.offsetBy(dx: 0, dy: highBar - by)) }
+                if fitsLow && (!fitsHigh || by - lowBar <= highBar - by) {
+                    by = lowBar
+                    ry = by + bottomSize.height + gap
+                } else if fitsHigh {
+                    by = highBar
+                    ry = by - rowHeight - gap - rightSize.height
+                }
+            }
 
             bottomStrip.frame.origin = NSPoint(x: bx, y: by)
             rightStrip.frame.origin = NSPoint(x: rx, y: ry)
@@ -9041,6 +9089,12 @@ class OverlayView: NSView {
 
     func handleToolbarAction(_ action: ToolbarButtonAction, mousePoint: NSPoint = .zero) {
         switch action {
+        case .tool(.crop):
+            guard isEditorMode else { return }
+            commitTextFieldIfNeeded()
+            currentTool = currentTool == .crop ? .arrow : .crop
+            rebuildToolbarLayout()
+            needsDisplay = true
         case .tool(let tool):
             commitTextFieldIfNeeded()
             showBeautifyInOptionsRow = false  // switch back to tool options
@@ -10177,7 +10231,7 @@ class OverlayView: NSView {
             // The reposition feature only owns Space during an active drag, so an
             // idle press must go through the same dispatch as every other key (#292).
             if !event.isARepeat, state == .selected,
-               let action = ToolShortcutManager.lookupAction(for: " ") {
+               let action = ToolShortcutManager.lookupAction(for: " ", inEditor: isEditorMode) {
                 switch action {
                 case .moveSelection:
                     if !isKeyboardMoveSelectionActive {
@@ -10277,9 +10331,10 @@ class OverlayView: NSView {
             {
                 let action = KeyboardShortcutMatcher.toolCharacters(for: event)
                     .lazy
-                    .compactMap { ToolShortcutManager.lookupAction(for: $0) }
+                    .compactMap { [isEditorMode] in ToolShortcutManager.lookupAction(for: $0, inEditor: isEditorMode) }
                     .first
                 if let action {
+                    if case .tool(.crop) = action, event.isARepeat { return }
                     switch action {
                     case .moveSelection:
                         if !isKeyboardMoveSelectionActive {
@@ -11158,6 +11213,7 @@ class OverlayView: NSView {
     }
 
     func reset() {
+        presetSession = PresetSession()
         state = .idle
         selectionRect = .zero
         selectionIsWindowSnap = false
