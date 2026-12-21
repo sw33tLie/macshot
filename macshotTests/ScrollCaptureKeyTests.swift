@@ -20,6 +20,12 @@ final class ScrollCaptureKeyTests: XCTestCase {
         XCTAssertEqual(OverlayView.scrollCaptureKeyAction(for: key("\u{3}", 76)), .stop, "keypad Enter")
     }
 
+    func testUnmodifiedSpaceTogglesAutoScroll() {
+        XCTAssertEqual(OverlayView.scrollCaptureKeyAction(for: key(" ", TestKeyEvent.Code.space)), .toggleAutoScroll)
+        XCTAssertNil(OverlayView.scrollCaptureKeyAction(for: key(" ", TestKeyEvent.Code.space, .command)))
+        XCTAssertNil(OverlayView.scrollCaptureKeyAction(for: key(" ", TestKeyEvent.Code.space, .shift)))
+    }
+
     func testCommandCStopsAndCopies() {
         XCTAssertEqual(OverlayView.scrollCaptureKeyAction(for: key("c", TestKeyEvent.Code.c, .command)), .stopAndCopy)
     }

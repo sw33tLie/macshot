@@ -132,7 +132,12 @@ enum ImageEncoder {
             // result to the OS encoder, which has written black.
             let pixels = format == .jpeg ? ImageEncoder.compositeOverWhite(pixels) : pixels
             switch format {
-            case .png: return ImageEncoder.encodeWithCGImageDestination(cgImage: pixels, type: "public.png", lossyQuality: nil)
+            case .png:
+                // Match the capture's logical size without resampling Retina pixels.
+                let scale = CGFloat(pixels.width) / image.pointSize.width
+                let dpi = (1...4).contains(scale) && !downscaleRetina ? scale * 72 : nil
+                return ImageEncoder.encodeWithCGImageDestination(
+                    cgImage: pixels, type: "public.png", lossyQuality: nil, dpi: dpi)
             case .jpeg: return ImageEncoder.encodeWithCGImageDestination(cgImage: pixels, type: "public.jpeg", lossyQuality: quality)
             case .heic: return ImageEncoder.encodeWithCGImageDestination(cgImage: pixels, type: "public.heic", lossyQuality: quality)
             case .avif: return ImageEncoder.encodeWithCGImageDestination(cgImage: pixels, type: "public.avif", lossyQuality: quality)
@@ -219,11 +224,15 @@ enum ImageEncoder {
     /// Generic CGImageDestination encoder — embeds the source color profile.
     /// The CGImage already carries its display's ICC profile (e.g. Display P3).
     /// CGImageDestination embeds it automatically — no pixel conversion needed.
-    nonisolated static func encodeWithCGImageDestination(cgImage: CGImage, type: String, lossyQuality: CGFloat?) -> Data? {
+    nonisolated static func encodeWithCGImageDestination(cgImage: CGImage, type: String, lossyQuality: CGFloat?, dpi: CGFloat? = nil) -> Data? {
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data as CFMutableData, type as CFString, 1, nil) else { return nil }
 
         var properties: [String: Any] = [:]
+        if let dpi {
+            properties[kCGImagePropertyDPIWidth as String] = dpi
+            properties[kCGImagePropertyDPIHeight as String] = dpi
+        }
         if let q = lossyQuality {
             properties[kCGImageDestinationLossyCompressionQuality as String] = q
         }
