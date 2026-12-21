@@ -3906,8 +3906,8 @@ class OverlayView: NSView {
 
     private var magnifierAppliesPickedColor: Bool {
         let mode: CensorMode
-        if let editingAnnotation, editingAnnotation.tool == .pixelate {
-            mode = editingAnnotation.censorMode
+        if currentTool == .pixelate, let annotation = selectedAnnotation, annotation.tool == .pixelate {
+            mode = annotation.censorMode
         } else {
             mode = CensorMode(rawValue: UserDefaults.standard.integer(forKey: "censorMode")) ?? .pixelate
         }
