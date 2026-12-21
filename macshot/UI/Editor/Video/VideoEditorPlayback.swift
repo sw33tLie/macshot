@@ -16,6 +16,10 @@ final class VideoEditorPlayback {
     var options = VideoRenderPlanner.Options() {
         didSet { scheduleRebuild(item: false) }
     }
+    /// Rate of the preview player, independent of timeline speed edits.
+    var previewRate: Float = 1 {
+        didSet { if player.rate != 0 { player.rate = previewRate } }
+    }
 
     /// Called about 60 times a second while playing, and after every seek.
     var onTime: ((Double) -> Void)?
@@ -31,13 +35,18 @@ final class VideoEditorPlayback {
     private var rateObservation: NSKeyValueObservation?
     private var rebuildScheduled = false
     private var rebuildItem = false
-    private var seekInFlight = false
+    private var seekTarget: CMTime?
     private var pendingSeek: CMTime?
     private var requestedSourceTime: Double?
+    private var playAfterSeek = false {
+        didSet {
+            if oldValue != playAfterSeek, player.rate == 0 { onPlayStateChange?(isPlaying) }
+        }
+    }
     private(set) var currentSourceTime: Double = 0
     private var observerID: UUID?
 
-    var isPlaying: Bool { player.rate != 0 }
+    var isPlaying: Bool { playAfterSeek || player.rate != 0 }
 
     init(document: VideoEditorDocument) {
         self.document = document
@@ -67,7 +76,7 @@ final class VideoEditorPlayback {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         rateObservation = nil
-        player.pause()
+        pause()
         player.replaceCurrentItem(with: nil)
     }
 
@@ -150,24 +159,24 @@ final class VideoEditorPlayback {
         item.videoComposition = composition
         // Decode ahead generously: the compositor, not decoding, is the cost.
         item.preferredForwardBufferDuration = 2
+        player.pause()
         player.replaceCurrentItem(with: item)
         self.mapping = mapping
-        seekInFlight = false
+        seekTarget = nil
         pendingSeek = nil
-        let target = CMTime(seconds: mapping.compositionTime(at: sourceTime), preferredTimescale: 600_000)
-        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
-        if wasPlaying { player.play() }
+        // Apply the selected rate after the replacement item reaches the seek target.
+        playAfterSeek = wasPlaying
+        seek(toSource: sourceTime)
     }
 
     /// AVPlayer does not re-render a paused frame when only the composition
     /// changes; an exact seek to the same time does.
     private func refreshPausedFrame() {
         guard !isPlaying, let item = player.currentItem else { return }
-        let time = item.currentTime()
-        guard !seekInFlight else { pendingSeek = pendingSeek ?? time; return }
-        seekInFlight = true
-        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            DispatchQueue.main.async { self?.seekFinished() }
+        if let seekTarget {
+            pendingSeek = pendingSeek ?? seekTarget
+        } else {
+            seek(to: item.currentTime())
         }
     }
 
@@ -179,7 +188,7 @@ final class VideoEditorPlayback {
         currentSourceTime = source
         let project = document.project
         if isPlaying, source >= project.trimEnd - 0.0005 {
-            player.pause()
+            pause()
             currentSourceTime = project.trimEnd
         }
         onTime?(currentSourceTime)
@@ -188,55 +197,70 @@ final class VideoEditorPlayback {
     func togglePlay() { isPlaying ? pause() : play() }
 
     func play() {
+        guard player.currentItem != nil else { return }
         let project = document.project
         if currentSourceTime >= project.trimEnd - 0.05 || currentSourceTime < project.trimStart - 0.001 {
-            seek(toSource: project.trimStart) { [weak self] in self?.player.play() }
-            return
+            playAfterSeek = true
+            seek(toSource: project.trimStart)
+        } else if seekTarget != nil {
+            playAfterSeek = true
+        } else {
+            startPlayback()
         }
-        player.play()
     }
 
-    func pause() { player.pause() }
+    private func startPlayback() {
+        if #available(macOS 13.0, *) {
+            player.defaultRate = previewRate
+            player.play()
+        } else if previewRate == 1 {
+            player.play()
+        } else {
+            player.rate = previewRate
+        }
+    }
+
+    func pause() {
+        playAfterSeek = false
+        player.pause()
+    }
 
     /// Seeks exactly; rapid calls (scrubbing) coalesce to the latest target.
-    func seek(toSource time: Double, completion: (() -> Void)? = nil) {
+    func seek(toSource time: Double) {
+        guard player.currentItem != nil else { return }
         let clamped = min(max(0, time), document.duration)
         requestedSourceTime = clamped
         currentSourceTime = clamped
         onTime?(clamped)
         let target = CMTime(seconds: mapping.compositionTime(at: clamped), preferredTimescale: 600_000)
-        if seekInFlight {
+        if seekTarget != nil {
             pendingSeek = target
-            pendingCompletion = completion ?? pendingCompletion
             return
         }
-        seekInFlight = true
-        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+        seek(to: target)
+    }
+
+    private func seek(to target: CMTime) {
+        guard let item = player.currentItem else { return }
+        seekTarget = target
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak item] finished in
             DispatchQueue.main.async {
-                completion?()
-                self?.seekFinished()
+                guard let self, let item, self.player.currentItem === item else { return }
+                self.seekFinished(finished)
             }
         }
     }
 
-    private var pendingCompletion: (() -> Void)?
-
-    private func seekFinished() {
-        seekInFlight = false
+    private func seekFinished(_ finished: Bool) {
+        seekTarget = nil
         if let next = pendingSeek {
             pendingSeek = nil
-            let completion = pendingCompletion
-            pendingCompletion = nil
-            seekInFlight = true
-            player.seek(to: next, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-                DispatchQueue.main.async {
-                    completion?()
-                    self?.seekFinished()
-                }
-            }
+            seek(to: next)
             return
         }
         requestedSourceTime = nil
+        if playAfterSeek, finished { startPlayback() }
+        playAfterSeek = false
     }
 
     func step(frames: Int) {
