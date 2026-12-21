@@ -19,6 +19,7 @@ enum ToolShortcutManager {
         case number
         case censor       // pixelate/blur tool
         case highlight    // spotlight tool
+        case moveArea     // cut and move part of the screenshot
         case colorSampler
         case stamp
         case measure
@@ -53,6 +54,7 @@ enum ToolShortcutManager {
             case .number: return L("Number")
             case .censor: return L("Censor")
             case .highlight: return L("Highlight")
+            case .moveArea: return L("Move Area")
             case .colorSampler: return L("Color Picker")
             case .stamp: return L("Stamp")
             case .measure: return L("Measure")
@@ -89,6 +91,7 @@ enum ToolShortcutManager {
             case .number: return "n"
             case .censor: return "b"
             case .highlight: return "h"
+            case .moveArea: return ""
             case .colorSampler: return "i"
             case .stamp: return "g"
             case .measure: return ""
@@ -161,6 +164,7 @@ enum ToolShortcutManager {
             case .number: lookup[k] = .tool(.number)
             case .censor: lookup[k] = .tool(.pixelate)
             case .highlight: lookup[k] = .tool(.highlight)
+            case .moveArea: lookup[k] = .tool(.moveArea)
             case .colorSampler: lookup[k] = .tool(.colorSampler)
             case .stamp: lookup[k] = .tool(.stamp)
             case .measure: lookup[k] = .tool(.measure)
@@ -211,6 +215,7 @@ enum ToolShortcutManager {
             case .number: action = .number
             case .pixelate: action = .censor
             case .highlight: action = .highlight
+            case .moveArea: action = .moveArea
             case .colorSampler: action = .colorSampler
             case .stamp: action = .stamp
             case .measure: action = .measure
