@@ -137,6 +137,24 @@ brew install --cask macshot-offline
 - Works independently or combined with Beautify
 - Live preview in the overlay
 
+### Screenshot translation
+
+Open **Settings → Capture → Translation**. Choose **English** or **Auto** for the source and a target language. The default target is Simplified Chinese. The screenshot toolbar and OCR result window share this setting. Apple translation keeps its own language detection.
+
+Click **Translate** again to compare the original and translation. After a successful translation, switching back reuses the result in memory for the same selection, languages, engine and model. Changing the screenshot or selection clears this cache, as does ending the capture. The OCR window keeps its own results until you edit the source or close the window.
+
+Use **Auto** for multilingual screenshots. macshot rechecks likely misread East Asian labels in a second local OCR pass. DeepSeek receives the full line for context and is asked to keep existing target-language labels intact. Google can translate different scripts in the same line separately. With **English** selected, English stays the preferred source for Latin text.
+
+- **Google Translate** uses the unofficial Google endpoint. macshot limits concurrent requests to two. If Google returns HTTP 429, wait before trying again.
+- **DeepSeek** lets you choose `deepseek-flash` or `deepseek-v4-pro`. Enter your own [API key](https://platform.deepseek.com/api_keys) and click **Save**. To replace a key, enter the new one and save again. macshot keeps the key in the macOS Keychain and excludes it from settings backups.
+- **Qwen-MT** supports `qwen-mt-flash` (default) and `qwen-mt-lite`. Choose **Beijing** (default) or **Singapore** to match your [Alibaba Cloud Model Studio API key](https://help.aliyun.com/zh/model-studio/get-api-key), enter the key and click **Save**. The two models share a key within each region. Keys are stored separately by region in Keychain and excluded from settings backups. Lite supports fewer [target languages](https://help.aliyun.com/zh/model-studio/machine-translation/). If the current target is unavailable, the picker defaults to Simplified Chinese for that model.
+
+Online engines send recognized text to the selected service. DeepSeek and Qwen-MT API usage may incur charges. Both run up to three requests at once. Each DeepSeek batch repeats the translation instructions, which can increase input token usage. A failed translation never retries with another provider.
+
+Qwen-MT skips blanks, translates duplicate lines once and groups up to ten distinct lines per request. Longer selections start with a small batch for an early preview. Line identifiers keep translations in their original positions. If the model returns a batch with missing or invalid identifiers, macshot retries only that batch once using numbered lines. It does not retry HTTP errors such as rate limits.
+
+For DeepSeek and Qwen-MT, the screenshot and OCR window preview completed batches in place while the remaining lines stay in their original language. This preview uses the same requests. Only the complete translation enters the cache and undo history. Cancelling or encountering an error clears the preview. In the OCR window, choose **Cancel** to return to editing while a translation is in progress.
+
 ### Other
 - **OCR & QR** — extract text with Apple Vision (auto-detects all languages on macOS 13+), auto-copy to clipboard, translate to 30+ languages, Google AI Search; also reads QR codes with open/copy/scan actions
 - **Invert colors** — one-click color inversion, apply twice to revert

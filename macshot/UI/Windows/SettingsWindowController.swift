@@ -1138,36 +1138,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         stack.addArrangedSubview(indented(orderNote))
         stack.setCustomSpacing(20, after: stack.arrangedSubviews.last!)
 
-        // ── Translation ──────────────────────────────────────
-        if TranslationService.appleTranslationAvailable {
-            stack.addArrangedSubview(sectionHeader(L("Translation")))
-            stack.setCustomSpacing(10, after: stack.arrangedSubviews.last!)
-
-            let translationProviderPopup = NSPopUpButton()
-            translationProviderPopup.addItems(withTitles: [
-                L("Apple (on-device)"),
-                L("Google Translate"),
-            ])
-            translationProviderPopup.selectItem(at: TranslationService.provider == .apple ? 0 : 1)
-            translationProviderPopup.target = self
-            translationProviderPopup.action = #selector(translationProviderChanged(_:))
-            stack.addArrangedSubview(labeledRow(L("Engine:"), controls: [translationProviderPopup]))
-            stack.setCustomSpacing(4, after: stack.arrangedSubviews.last!)
-
-            let providerNote = NSTextField(wrappingLabelWithString: L("Apple translation is faster and works offline. Google Translate supports more languages."))
-            providerNote.font = NSFont.systemFont(ofSize: 10)
-            providerNote.textColor = .secondaryLabelColor
-            stack.addArrangedSubview(indented(providerNote))
-            stack.setCustomSpacing(4, after: stack.arrangedSubviews.last!)
-
-            let downloadLink = NSButton(title: L("Download language packs in System Settings…"), target: self, action: #selector(openTranslationSettings))
-            downloadLink.bezelStyle = .inline
-            downloadLink.isBordered = false
-            downloadLink.contentTintColor = .linkColor
-            downloadLink.font = NSFont.systemFont(ofSize: 10)
-            stack.addArrangedSubview(indented(downloadLink))
-            stack.setCustomSpacing(20, after: stack.arrangedSubviews.last!)
-        }
+        addTranslationSettings(to: stack)
 
         // ── Menu Bar Order ──────────────────────────────────
         stack.addArrangedSubview(sectionHeader(L("Menu Bar Order")))
@@ -3739,8 +3710,197 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         UserDefaults.standard.set(sender.state == .on, forKey: "betaUpdatesEnabled")
     }
 
+    private var translationEngine = NSPopUpButton()
+    private var translationSource = NSPopUpButton()
+    private var translationTarget = NSPopUpButton()
+    private var translationModel = NSPopUpButton()
+    private var translationKey = NSSecureTextField()
+    private var translationAPIOptions = NSStackView()
+    private var translationDownload = NSButton()
+    private var translationKeyStatus = NSTextField(labelWithString: "")
+    private var translationRegion = NSPopUpButton()
+    private var translationRegionRow = NSView()
+    private var translationNote = NSTextField(wrappingLabelWithString: "")
+    private var displayedTranslationStore: TranslationKeychain?
+
+    private func addTranslationSettings(to stack: NSStackView) {
+        func popup(_ entries: [(String, String)], action: Selector) -> NSPopUpButton {
+            let control = NSPopUpButton()
+            for (title, value) in entries {
+                control.addItem(withTitle: title)
+                control.lastItem?.representedObject = value
+            }
+            control.target = self
+            control.action = action
+            return control
+        }
+
+        func add(_ view: NSView, spacing: CGFloat = 8) {
+            stack.addArrangedSubview(view)
+            stack.setCustomSpacing(spacing, after: view)
+        }
+
+        add(sectionHeader(L("Translation")), spacing: 10)
+        var providers = [(L("Google Translate"), TranslationProvider.google.rawValue),
+                         ("DeepSeek", TranslationProvider.deepSeek.rawValue),
+                         ("Qwen-MT", TranslationProvider.qwenMT.rawValue)]
+        if TranslationService.appleTranslationAvailable {
+            providers.insert((L("Apple (on-device)"), TranslationProvider.apple.rawValue), at: 0)
+        }
+        translationEngine = popup(providers, action: #selector(translationProviderChanged(_:)))
+        add(labeledRow(L("Engine:"), controls: [translationEngine]))
+
+        let locale = Locale(identifier: LanguageManager.shared.resolvedLanguage)
+        let english = locale.localizedString(forLanguageCode: "en") ?? "English"
+        translationSource = popup([(L("Auto"), TranslationSource.auto.rawValue),
+                                   (english, TranslationSource.english.rawValue)],
+                                  action: #selector(translationSourceChanged(_:)))
+        add(labeledRow(translationLabel("Translate from:"), controls: [translationSource]))
+        translationTarget = popup(TranslationService.availableLanguages.map { language in
+            let id = language.code == "zh-CN" ? "zh-Hans" : language.code == "zh-TW" ? "zh-Hant" : language.code
+            return (locale.localizedString(forIdentifier: id) ?? language.name, language.code)
+        }, action: #selector(translationTargetChanged(_:)))
+        add(labeledRow(L("Translate to:"), controls: [translationTarget]))
+
+        translationModel = popup([], action: #selector(translationModelChanged(_:)))
+        translationRegion = popup([(translationLabel("Beijing"), QwenMTRegion.beijing.rawValue),
+                                   (translationLabel("Singapore"), QwenMTRegion.singapore.rawValue)],
+                                  action: #selector(translationRegionChanged(_:)))
+        translationRegionRow = labeledRow(translationLabel("Region:"), controls: [translationRegion])
+        translationKey = NSSecureTextField()
+        translationKey.placeholderString = translationLabel("Enter or replace key")
+        translationKey.widthAnchor.constraint(equalToConstant: 222).isActive = true
+        let save = NSButton(title: L("Save"), target: self, action: #selector(saveTranslationKey(_:)))
+        translationKeyStatus = NSTextField(wrappingLabelWithString: "")
+        translationKeyStatus.font = .systemFont(ofSize: 11)
+        translationKeyStatus.widthAnchor.constraint(equalToConstant: 340).isActive = true
+        translationKeyStatus.isHidden = true
+        translationNote = NSTextField(wrappingLabelWithString: "")
+        translationNote.textColor = .secondaryLabelColor
+        translationNote.font = .systemFont(ofSize: 11)
+        translationNote.widthAnchor.constraint(equalToConstant: 340).isActive = true
+        translationAPIOptions = NSStackView(views: [
+            labeledRow(translationLabel("Model:"), controls: [translationModel]),
+            translationRegionRow,
+            labeledRow(L("API key:"), controls: [translationKey, save]),
+            indented(translationKeyStatus), indented(translationNote)
+        ])
+        translationAPIOptions.orientation = .vertical
+        translationAPIOptions.alignment = .leading
+        translationAPIOptions.spacing = 6
+        add(translationAPIOptions)
+
+        translationDownload = NSButton(title: L("Download language packs in System Settings…"),
+                                       target: self, action: #selector(openTranslationSettings))
+        translationDownload.bezelStyle = .inline
+        translationDownload.isBordered = false
+        translationDownload.contentTintColor = .linkColor
+        translationDownload.font = .systemFont(ofSize: 10)
+        add(indented(translationDownload), spacing: 20)
+        refreshTranslationSettings()
+    }
+
+    private func refreshTranslationSettings() {
+        let provider = TranslationService.provider
+        translationEngine.selectItem(at: translationEngine.indexOfItem(withRepresentedObject: provider.rawValue))
+        let source = provider == .apple ? TranslationSource.auto : TranslationService.sourceLanguage
+        translationSource.selectItem(at: translationSource.indexOfItem(withRepresentedObject: source.rawValue))
+        translationSource.isEnabled = provider != .apple
+        let supported = Set(TranslationService.targetLanguages.map(\.code))
+        for item in translationTarget.itemArray {
+            item.isHidden = !supported.contains(item.representedObject as? String ?? "")
+        }
+        translationTarget.selectItem(at: translationTarget.indexOfItem(withRepresentedObject: TranslationService.targetLanguage))
+        translationDownload.isHidden = provider != .apple
+        let model = TranslationService.model(for: provider)
+        if displayedTranslationStore != model?.keychain {
+            translationKey.stringValue = ""
+            translationKeyStatus.isHidden = true
+            displayedTranslationStore = model?.keychain
+        }
+        translationAPIOptions.isHidden = model == nil
+        guard let model else { return }
+        let choices: [String]
+        let selected: String
+        translationRegionRow.isHidden = provider != .qwenMT
+        switch model {
+        case .deepSeek(let value):
+            choices = DeepSeekModel.allCases.map(\.rawValue)
+            selected = value.rawValue
+            translationNote.stringValue = translationLabel("DeepSeek receives recognized text. API usage may incur charges. Your key is stored in Keychain.")
+        case .qwenMT(let value, let region):
+            choices = QwenMTModel.allCases.map(\.rawValue)
+            selected = value.rawValue
+            translationRegion.selectItem(at: translationRegion.indexOfItem(withRepresentedObject: region.rawValue))
+            translationNote.stringValue = translationLabel("Use an Alibaba Cloud Model Studio API key for the selected region. Qwen-MT receives recognized text. Charges may apply. Keys are stored separately by region in Keychain.")
+        }
+        translationModel.removeAllItems()
+        translationModel.addItems(withTitles: choices)
+        translationModel.selectItem(withTitle: selected)
+    }
+
+    @objc private func translationRegionChanged(_ sender: NSPopUpButton) {
+        guard let raw = sender.selectedItem?.representedObject as? String,
+              let region = QwenMTRegion(rawValue: raw) else { return }
+        TranslationService.qwenMTRegion = region
+        refreshTranslationSettings()
+    }
+
     @objc private func translationProviderChanged(_ sender: NSPopUpButton) {
-        TranslationService.provider = sender.indexOfSelectedItem == 0 ? .apple : .google
+        guard let raw = sender.selectedItem?.representedObject as? String,
+              let provider = TranslationProvider(rawValue: raw) else { return }
+        TranslationService.provider = provider
+        refreshTranslationSettings()
+    }
+
+    @objc private func translationSourceChanged(_ sender: NSPopUpButton) {
+        guard let raw = sender.selectedItem?.representedObject as? String,
+              let source = TranslationSource(rawValue: raw) else { return }
+        TranslationService.sourceLanguage = source
+    }
+
+    @objc private func translationTargetChanged(_ sender: NSPopUpButton) {
+        if let code = sender.selectedItem?.representedObject as? String {
+            TranslationService.targetLanguage = code
+        }
+    }
+
+    @objc private func translationModelChanged(_ sender: NSPopUpButton) {
+        guard let raw = sender.titleOfSelectedItem else { return }
+        if let model = DeepSeekModel(rawValue: raw) {
+            TranslationService.deepSeekModel = model
+        } else if let model = QwenMTModel(rawValue: raw) {
+            TranslationService.qwenMTModel = model
+        }
+        refreshTranslationSettings()
+    }
+
+    @objc private func saveTranslationKey(_ sender: NSButton) {
+        guard let store = displayedTranslationStore else { return }
+        let key = translationKey.stringValue
+        translationKey.stringValue = ""
+        sender.isEnabled = false
+        translationKeyStatus.isHidden = true
+        let operation = Task.detached { try store.save(key) }
+        Task { @MainActor [weak self] in
+            let outcome = await operation.result
+            sender.isEnabled = true
+            guard let self, self.displayedTranslationStore == store else { return }
+            switch outcome {
+            case .success:
+                translationKeyStatus.stringValue = translationLabel("Key saved in Keychain.")
+                translationKeyStatus.textColor = .secondaryLabelColor
+            case .failure(let error):
+                translationKeyStatus.stringValue = TranslationService.message(for: error)
+                translationKeyStatus.textColor = .systemRed
+            }
+            translationKeyStatus.isHidden = false
+        }
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        // The OCR window and the overlay also change the default target language.
+        refreshTranslationSettings()
     }
 
     @objc private func openTranslationSettings() {
@@ -3758,6 +3918,8 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     }
 
     func windowWillClose(_ notification: Notification) {
+        translationKey.stringValue = ""
+        translationKeyStatus.isHidden = true
         stopShortcutRecording()
         stopCommandShortcutRecording()
         stopToolShortcutRecording()

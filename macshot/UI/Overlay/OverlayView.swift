@@ -117,6 +117,7 @@ class OverlayView: NSView {
 
     var screenshotImage: NSImage? {
         didSet {
+            invalidateTranslationCache()
             cachedCompositedImage = nil
             cachedEffectsScreenshot = nil
             cachedOpaqueRect = nil
@@ -187,7 +188,17 @@ class OverlayView: NSView {
     var zoomAnchorView: NSPoint = .zero
 
     // Selection
-    private(set) var selectionRect: NSRect = .zero
+    private(set) var selectionRect: NSRect = .zero {
+        didSet {
+            guard selectionRect != oldValue else { return }
+            invalidateTranslationCache()
+            // Editor transforms move their annotations with the image.
+            if !isEditorMode && translateEnabled {
+                translateEnabled = false
+                removeTranslationOverlays()
+            }
+        }
+    }
     /// Selection rect from another overlay (in this view's local coords), drawn during cross-screen drag.
     var remoteSelectionRect: NSRect = .zero
     /// The full (unclipped) remote selection in this view's local coords — used for resize anchor calculation.
@@ -734,8 +745,52 @@ class OverlayView: NSView {
     private var cachedAnnotationLayerExcludingSelected: NSImage? = nil
     private var cachedOpaqueRect: NSRect?  // cached opaque content bounds of screenshotImage
 
-    var isTranslating: Bool = false
-    var translateEnabled: Bool = false
+    final var translateSelection: @MainActor (NSImage, CGRect, CGRect, TranslationService.Request,
+                                              @escaping @MainActor @Sendable ([Annotation]) -> Void, @escaping (String) -> Void,
+                                              @escaping ([Annotation]) -> Void) -> Void
+        = { @MainActor image, selection, drawRect, request, preview, error, completion in
+            TranslateOverlay.translate(screenshot: image, selectionRect: selection, captureDrawRect: drawRect,
+                                       request: request, onPreview: preview, onError: error, completion: completion)
+        }
+    var translationCache = TranslationService.Cache<CGRect, [Annotation]>()
+    // Temporary display only. Keep partial results out of exports, history and undo.
+    var translationPreview: [Annotation] = [] {
+        didSet { needsDisplay = true }
+    }
+    var isTranslating: Bool { translationRequest != nil }
+    var translationRequest: TranslationService.Request? {
+        didSet {
+            oldValue?.cancel()
+            if !translationPreview.isEmpty { translationPreview.removeAll() }
+        }
+    }
+    var translateEnabled: Bool = false {
+        didSet { if !translateEnabled { translationRequest = nil } }
+    }
+
+    private func invalidateTranslationCache() {
+        translationCache = .init()
+        if translationRequest != nil {
+            translateEnabled = false
+            if showToolbars { rebuildToolbarLayout() }
+        }
+    }
+
+    func removeTranslationOverlays() {
+        guard annotations.contains(where: { $0.tool == .translateOverlay }) else { return }
+        annotations.removeAll { $0.tool == .translateOverlay }
+        // Remove the matching additions too. Otherwise every comparison leaves
+        // a no-op undo step and redo can resurrect overlapping translations.
+        let isTranslation: (UndoEntry) -> Bool = {
+            if case .added(let annotation) = $0 { return annotation.tool == .translateOverlay }
+            return false
+        }
+        if let first = undoStack.firstIndex(where: isTranslation) {
+            // A later edit now follows the original rather than the translation.
+            for i in (first + 1)..<undoStateIdentities.count { undoStateIdentities[i] = UUID() }
+            undoStack.removeAll(where: isTranslation)
+        }
+    }
 
     /// Set while OCR runs on the selection. Shows a spinner over the selection
     /// and holds every input except Escape, so a click, double-click or Return
@@ -2028,6 +2083,15 @@ class OverlayView: NSView {
                 context.restoreGraphicsState()
             }
 
+            // Preview only completed lines, underneath existing marks and redactions.
+            if !translationPreview.isEmpty {
+                context.saveGraphicsState()
+                applyCanvasTransform(to: context)
+                NSBezierPath(rect: selectionRect).setClip()
+                for annotation in translationPreview { annotation.draw(in: context) }
+                context.restoreGraphicsState()
+            }
+
             // Skip annotation drawing if the editor already drew them via the cached composite.
             let editorDrawnFromCache = (self as? EditorView)?.drewFromCompositeCache ?? false
             let drawingHighlightPreview = currentAnnotation?.tool == .highlight
@@ -2294,6 +2358,7 @@ class OverlayView: NSView {
                 NSBezierPath(rect: selectionRect).setClip()
                 let effectsImage = effectsProcessedScreenshot(screenshot)
                 effectsImage.draw(in: captureDrawRect, from: .zero, operation: .copy, fraction: 1.0)
+                for annotation in translationPreview { annotation.draw(in: context) }
                 // Re-draw annotations on top (censor first, then everything else)
                 for annotation in annotations where annotation.tool == .pixelate { annotation.draw(in: context) }
                 Annotation.drawHighlightDim(for: annotations, extra: currentAnnotation, in: highlightDimBounds)
@@ -3520,6 +3585,7 @@ class OverlayView: NSView {
             if dx != 0 || dy != 0 {
                 context.cgContext.translateBy(x: dx, y: dy)
             }
+            for annotation in translationPreview { annotation.draw(in: context) }
             for annotation in annotations where annotation.tool == .pixelate {
                 annotation.draw(in: context)
             }
@@ -3605,6 +3671,7 @@ class OverlayView: NSView {
             if dx != 0 || dy != 0 {
                 context.cgContext.translateBy(x: dx, y: dy)
             }
+            for annotation in translationPreview { annotation.draw(in: context) }
             for annotation in annotations where annotation.tool == .pixelate {
                 annotation.draw(in: context)
             }
@@ -3635,6 +3702,7 @@ class OverlayView: NSView {
             if dx != 0 || dy != 0 {
                 context.cgContext.translateBy(x: dx, y: dy)
             }
+            for annotation in translationPreview { annotation.draw(in: context) }
             for annotation in annotations where annotation.tool == .pixelate {
                 annotation.draw(in: context)
             }
@@ -3860,6 +3928,9 @@ class OverlayView: NSView {
         for ann in annotations {
             ann.startPoint.x = selectionRect.minX + (selectionRect.maxX - ann.startPoint.x)
             ann.endPoint.x = selectionRect.minX + (selectionRect.maxX - ann.endPoint.x)
+            if ann.tool == .translateOverlay, !ann.textDrawRect.isEmpty {
+                ann.textDrawRect.origin.x = selectionRect.minX + (selectionRect.maxX - ann.textDrawRect.maxX)
+            }
             if let cp = ann.controlPoint {
                 ann.controlPoint = NSPoint(
                     x: selectionRect.minX + (selectionRect.maxX - cp.x), y: cp.y)
@@ -3913,6 +3984,9 @@ class OverlayView: NSView {
         for ann in annotations {
             ann.startPoint.y = selectionRect.minY + (selectionRect.maxY - ann.startPoint.y)
             ann.endPoint.y = selectionRect.minY + (selectionRect.maxY - ann.endPoint.y)
+            if ann.tool == .translateOverlay, !ann.textDrawRect.isEmpty {
+                ann.textDrawRect.origin.y = selectionRect.minY + (selectionRect.maxY - ann.textDrawRect.maxY)
+            }
             if let cp = ann.controlPoint {
                 ann.controlPoint = NSPoint(
                     x: cp.x, y: selectionRect.minY + (selectionRect.maxY - cp.y))
@@ -8954,8 +9028,7 @@ class OverlayView: NSView {
             if translateEnabled {
                 // Toggle off: remove overlays, restore original
                 translateEnabled = false
-                annotations.removeAll { $0.tool == .translateOverlay }
-                isTranslating = false
+                removeTranslationOverlays()
             } else {
                 translateEnabled = true
                 performTranslate(targetLang: TranslationService.targetLanguage)
@@ -10354,6 +10427,10 @@ class OverlayView: NSView {
         redoStack.removeLast()
         switch entry {
         case .added(let ann):
+            if ann.tool == .translateOverlay {
+                translationRequest = nil
+                translateEnabled = true
+            }
             if let groupID = ann.groupID {
                 var batch: [UndoEntry] = [.added(ann)]
                 while let next = redoStack.last, next.annotation.groupID == groupID {
@@ -10929,7 +11006,7 @@ class OverlayView: NSView {
         editorTooltipView?.removeFromSuperview()
         editorTooltipView = nil
         captureSourceImage = nil
-        isTranslating = false
+        translationCache = .init()
         translateEnabled = false
         autoMeasurePreview = nil
         autoMeasureKeyHeld = false

@@ -4,12 +4,18 @@ import Combine
 import SwiftUI
 @preconcurrency import Translation
 
-enum TranslationProvider: String {
+nonisolated enum TranslationProvider: String {
     case apple = "apple"
     case google = "google"
+    case deepSeek = "deepseek"
+    case qwenMT = "qwen-mt"
 }
 
 enum TranslationService {
+
+    static func message(for error: Error) -> String {
+        (error as? OnlineTranslationError)?.message(translationLabel) ?? error.localizedDescription
+    }
 
     // MARK: - Provider
 
@@ -32,10 +38,39 @@ enum TranslationService {
     /// reused instantly for subsequent popover opens.
     private static var cachedAppleAvailability: [String: Bool]?
 
+    static var sourceLanguage: TranslationSource {
+        get { TranslationSource(rawValue: UserDefaults.standard.string(forKey: "translateSourceLang") ?? "") ?? .auto }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "translateSourceLang") }
+    }
+
+    static var deepSeekModel: DeepSeekModel {
+        get { DeepSeekModel(rawValue: UserDefaults.standard.string(forKey: "deepSeekModel") ?? "") ?? .flash }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "deepSeekModel") }
+    }
+
+    static var qwenMTModel: QwenMTModel {
+        get { QwenMTModel(rawValue: UserDefaults.standard.string(forKey: "qwenMTModel") ?? "") ?? .flash }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "qwenMTModel") }
+    }
+
+    static var qwenMTRegion: QwenMTRegion {
+        get { QwenMTRegion(rawValue: UserDefaults.standard.string(forKey: "qwenMTRegion") ?? "") ?? .beijing }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "qwenMTRegion") }
+    }
+
+    static var targetLanguages: [(code: String, name: String)] {
+        guard provider == .qwenMT else { return availableLanguages }
+        let model = qwenMTModel
+        return availableLanguages.filter { model.languageCode(for: $0.code) != nil }
+    }
+
     // MARK: - Target language
 
     static var targetLanguage: String {
-        get { UserDefaults.standard.string(forKey: "translateTargetLang") ?? "en" }
+        get {
+            let stored = UserDefaults.standard.string(forKey: "translateTargetLang")
+            return targetLanguages.first { $0.code == stored }?.code ?? "zh-CN"
+        }
         set { UserDefaults.standard.set(newValue, forKey: "translateTargetLang") }
     }
 
@@ -137,112 +172,124 @@ enum TranslationService {
         }
     }
 
-    // MARK: - Translate a batch of strings (auto-detect source)
+    nonisolated enum Model: Hashable {
+        case deepSeek(DeepSeekModel)
+        case qwenMT(QwenMTModel, QwenMTRegion)
 
-    /// Translates multiple strings using the selected provider.
-    /// Calls completion on the main queue.
-    static func translateBatch(
-        texts: [String],
-        targetLang: String,
-        completion: @escaping (Result<[String], Error>) -> Void
-    ) {
-        guard !texts.isEmpty else {
-            completion(.success([]))
-            return
-        }
-
-        if #available(macOS 15.0, *), provider == .apple {
-            translateBatchApple(texts: texts, targetLang: targetLang, completion: completion)
-        } else {
-            translateBatchGoogle(texts: texts, targetLang: targetLang, completion: completion)
+        var keychain: TranslationKeychain {
+            switch self {
+            case .deepSeek: return .deepSeek
+            case .qwenMT(_, let region): return .qwenMT(region)
+            }
         }
     }
 
-    // MARK: - Google Translate (unofficial endpoint)
+    static func model(for provider: TranslationProvider) -> Model? {
+        switch provider {
+        case .deepSeek: return .deepSeek(deepSeekModel)
+        case .qwenMT: return .qwenMT(qwenMTModel, qwenMTRegion)
+        case .google, .apple: return nil
+        }
+    }
 
-    private static func translateBatchGoogle(
-        texts: [String],
-        targetLang: String,
-        completion: @escaping (Result<[String], Error>) -> Void
-    ) {
-        var results = Array(repeating: "", count: texts.count)
-        let group = DispatchGroup()
-        var firstError: Error?
-        let lock = NSLock()
+    struct Options: Hashable {
+        let engine: TranslationProvider
+        let source: TranslationSource
+        let target: String
+        let model: Model?
+    }
 
-        for (i, text) in texts.enumerated() {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else {
-                results[i] = text
-                continue
-            }
-            group.enter()
-            translateOneGoogle(text: trimmed, targetLang: targetLang) { result in
-                lock.lock()
-                switch result {
-                case .success(let translated):
-                    results[i] = translated
-                case .failure(let error):
-                    if firstError == nil { firstError = error }
-                    results[i] = ""
+    /// Owned by one view, never shared across screenshots or OCR windows.
+    /// Switching languages can reuse earlier results for the same input.
+    struct Cache<Input: Equatable, Value> {
+        private var input: Input?
+        private var results: [Options: Value] = [:]
+
+        subscript(input: Input, options: Options) -> Value? {
+            get { self.input == input ? results[options] : nil }
+            set {
+                if self.input != input {
+                    results.removeAll()
+                    self.input = input
                 }
-                lock.unlock()
-                group.leave()
-            }
-        }
-
-        group.notify(queue: .main) {
-            if let error = firstError {
-                completion(.failure(error))
-            } else {
-                completion(.success(results))
+                results[options] = newValue
             }
         }
     }
 
-    private static func translateOneGoogle(
-        text: String,
-        targetLang: String,
-        completion: @escaping (Result<String, Error>) -> Void
-    ) {
-        var components = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
-        components.queryItems = [
-            URLQueryItem(name: "client", value: "gtx"),
-            URLQueryItem(name: "sl",     value: "auto"),
-            URLQueryItem(name: "tl",     value: targetLang),
-            URLQueryItem(name: "dt",     value: "t"),
-            URLQueryItem(name: "q",      value: text),
-        ]
-        guard let url = components.url else {
-            completion(.failure(TranslationError.badURL))
-            return
+    /// Capture preferences at the user's click, before OCR starts. A later change of
+    /// provider must never send a pending screenshot's text to a different service.
+    @MainActor
+    final class Request {
+        let options: Options
+        private var task: Task<[String], Error>?
+        var cancelLayout: (@Sendable () -> Void)?
+        private(set) var cancelled = false
+
+        init(target: String) {
+            let engine = provider
+            options = Options(engine: engine, source: sourceLanguage, target: target,
+                              model: model(for: engine))
         }
 
-        var request = URLRequest(url: url)
-        request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        request.timeoutInterval = 10
+        deinit {
+            task?.cancel()
+            cancelLayout?()
+        }
 
-        URLSession.shared.dataTask(with: request) { data, response, error in
-            if let error = error {
-                completion(.failure(error))
+        func cancel() {
+            cancelled = true
+            task?.cancel()
+            cancelLayout?()
+            cancelLayout = nil
+        }
+
+        func translate(_ texts: [String], onBatch: OnlineTranslation.BatchHandler? = nil,
+                       completion: @escaping (Result<[String], Error>) -> Void) {
+            guard !cancelled else { return }
+            guard !texts.isEmpty else {
+                completion(.success([]))
                 return
             }
-            guard let data = data else {
-                completion(.failure(TranslationError.noData))
+            let (engine, source, target) = (options.engine, options.source, options.target)
+            if #available(macOS 15.0, *), engine == .apple {
+                translateBatchApple(texts: texts, targetLang: target) { [weak self] result in
+                    guard self?.cancelled == false else { return }
+                    completion(result)
+                }
                 return
             }
-            guard let json = try? JSONSerialization.jsonObject(with: data) as? [Any],
-                  let outer = json.first as? [[Any]] else {
-                completion(.failure(TranslationError.parseError))
-                return
+
+            // Only a known language name may enter the system prompt. URL scheme input
+            // can contain arbitrary text, while Google also accepts codes outside our list.
+            let client: OnlineTranslation
+            if engine == .deepSeek {
+                guard let language = availableLanguages.first(where: { $0.code == target }) else {
+                    completion(.failure(OnlineTranslationError.unsupportedTarget))
+                    return
+                }
+                client = OnlineTranslation(source: source, target: language.name)
+            } else {
+                client = OnlineTranslation(source: source, target: target)
             }
-            let translated = outer.compactMap { $0.first as? String }.joined()
-            guard !translated.isEmpty else {
-                completion(.failure(TranslationError.emptyResult))
-                return
+            let work = Task.detached(priority: .userInitiated) { [model = options.model] in
+                try Task.checkCancellation()
+                guard let model else { return try await client.google(texts) }
+                switch model {
+                case .deepSeek(let choice):
+                    return try await client.deepSeek(texts, model: choice, credentials: model.keychain, onBatch: onBatch)
+                case .qwenMT(let choice, let region):
+                    return try await client.qwenMT(texts, model: choice, region: region,
+                                                   credentials: model.keychain, onBatch: onBatch)
+                }
             }
-            completion(.success(translated))
-        }.resume()
+            task = work
+            Task { [weak self] in
+                let result = await work.result
+                guard self?.cancelled == false else { return }
+                completion(result)
+            }
+        }
     }
 
     // MARK: - Apple Translation (macOS 15.0+ via SwiftUI bridge)
@@ -406,14 +453,9 @@ private struct TranslationBridgeView: View {
 }
 
 enum TranslationError: LocalizedError {
-    case badURL, noData, parseError, emptyResult
     case appleTranslation(String)
     var errorDescription: String? {
         switch self {
-        case .badURL:      return "Invalid translation URL"
-        case .noData:      return "No response from translation service"
-        case .parseError:  return "Could not parse translation response"
-        case .emptyResult: return "Translation returned empty result"
         case .appleTranslation(let msg): return msg
         }
     }

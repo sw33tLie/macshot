@@ -26,7 +26,7 @@ class EditorView: OverlayView {
         // Fast path: if we have a cached composite (screenshot + all committed annotations)
         // and nothing is actively being drawn, draw the single cached image.
         // This avoids re-rendering the screenshot + iterating all annotations every frame.
-        if !isActivelyDrawing, let cached = cachedCompositedImage {
+        if !isActivelyDrawing, translationPreview.isEmpty, let cached = cachedCompositedImage {
             cached.draw(in: selectionRect, from: .zero, operation: .copy, fraction: 1.0)
             drewFromCompositeCache = true
             return

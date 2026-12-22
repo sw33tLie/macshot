@@ -1,5 +1,4 @@
 import Cocoa
-import Vision
 
 /// Handles text translation overlay: OCR → translate → create overlay annotations.
 enum TranslateOverlay {
@@ -9,118 +8,134 @@ enum TranslateOverlay {
         screenshot: NSImage,
         selectionRect: NSRect,
         captureDrawRect: NSRect,
-        targetLang: String,
+        request: TranslationService.Request,
+        onPreview: @escaping @MainActor @Sendable ([Annotation]) -> Void,
         onError: @escaping (String) -> Void,
         completion: @escaping ([Annotation]) -> Void
     ) {
-        let regionImage = NSImage(size: selectionRect.size, flipped: false) { _ in
-            screenshot.draw(in: NSRect(x: -selectionRect.origin.x, y: -selectionRect.origin.y,
-                                       width: captureDrawRect.width, height: captureDrawRect.height),
-                            from: .zero, operation: .copy, fraction: 1.0)
-            return true
-        }
-
-        guard let tiffData = regionImage.tiffRepresentation,
-              let bitmap = NSBitmapImageRep(data: tiffData),
-              let cgImage = bitmap.cgImage else {
+        guard let cgImage = crop(screenshot: screenshot, selection: selectionRect, drawRect: captureDrawRect) else {
             onError("Failed to process image")
             return
         }
 
         DispatchQueue.global(qos: .userInitiated).async {
-            VisionOCR.performTextRecognition(cgImage: cgImage) { observations, error in
+            TranslationOCR.recognize(cgImage) { observations, error in
                 if let error = error {
                     DispatchQueue.main.async { onError("OCR failed: \(error.localizedDescription)") }
                     return
                 }
 
-                guard !observations.isEmpty else {
-                    DispatchQueue.main.async { onError("No text found in selection.") }
-                    return
+                let blocks = observations.compactMap { obs -> TranslationLayout.Block? in
+                    let text = obs.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let box = obs.box.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+                    guard !text.isEmpty, !box.isEmpty else { return nil }
+                    return TranslationLayout.Block(text: text, box: box)
                 }
-
-                let blocks = observations.compactMap { obs -> (text: String, box: CGRect)? in
-                    let t = obs.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !t.isEmpty else { return nil }
-                    return (t, obs.boundingBox)
-                }
-
-                TranslationService.translateBatch(texts: blocks.map { $0.text }, targetLang: targetLang) { result in
-                    switch result {
-                    case .failure(let error):
-                        onError("Translation failed: \(error.localizedDescription)")
-
-                    case .success(let translations):
-                        var annotations: [Annotation] = []
-                        let groupID = UUID()
-
-                        for (i, block) in blocks.enumerated() {
-                            guard i < translations.count else { continue }
-                            let translated = translations[i].trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !translated.isEmpty else { continue }
-
-                            let box = block.box
-                            let padding: CGFloat = 1
-                            let viewX = selectionRect.origin.x + box.origin.x * selectionRect.width - padding
-                            let viewY = selectionRect.origin.y + box.origin.y * selectionRect.height - padding
-                            let viewW = box.width * selectionRect.width + padding * 2
-                            let viewH = box.height * selectionRect.height + padding * 2
-
-                            let bgColor = sampleAverageColor(in: cgImage, region: CGRect(
-                                x: box.origin.x * CGFloat(cgImage.width),
-                                y: box.origin.y * CGFloat(cgImage.height),
-                                width: box.width * CGFloat(cgImage.width),
-                                height: box.height * CGFloat(cgImage.height)
-                            ))
-
-                            let ann = Annotation(
-                                tool: .translateOverlay,
-                                startPoint: NSPoint(x: viewX, y: viewY),
-                                endPoint: NSPoint(x: viewX + viewW, y: viewY + viewH),
-                                color: bgColor, strokeWidth: 0
-                            )
-                            ann.text = translated
-                            ann.fontSize = max(8, viewH * 0.65)
-                            ann.groupID = groupID
-                            annotations.append(ann)
+                DispatchQueue.main.async {
+                    guard !request.cancelled else { return }
+                    guard !blocks.isEmpty else {
+                        onError("No text found in selection.")
+                        return
+                    }
+                    // Once OCR has finished, pixel measurements and translation are independent.
+                    let measurements = Task.detached(priority: .userInitiated) {
+                        TranslationLayout.regions(for: blocks, image: cgImage, selection: selectionRect)
+                    }
+                    request.cancelLayout = { measurements.cancel() }
+                    let layout = Task { @MainActor () -> Layout? in
+                        let regions = await measurements.value
+                        guard !request.cancelled, regions.count == blocks.count else { return nil }
+                        return Layout(blocks: blocks, regions: regions)
+                    }
+                    // A fast response can beat pixel measurement. Wait for geometry
+                    // off the request path so the remaining batches can keep running.
+                    request.translate(blocks.map(\.text), onBatch: { batch in
+                        Task { @MainActor in
+                            guard let plan = await layout.value, !request.cancelled else { return }
+                            onPreview(plan.preview(batch))
                         }
-
-                        DispatchQueue.main.async { completion(annotations) }
+                    }) { result in
+                        switch result {
+                        case .failure(let error):
+                            measurements.cancel()
+                            onError("\(L("Translation Failed")): \(TranslationService.message(for: error))")
+                        case .success(let translations):
+                            Task { @MainActor in
+                                let plan = await layout.value
+                                guard !request.cancelled else { return }
+                                guard let plan else {
+                                    onError("No text found in selection.")
+                                    return
+                                }
+                                completion(plan.annotations(translations))
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    // MARK: - Helpers
-
-    private static func sampleAverageColor(in cgImage: CGImage, region: CGRect) -> NSColor {
-        let clampedX = max(0, min(Int(region.origin.x), cgImage.width - 1))
-        let clampedY = max(0, min(Int(region.origin.y), cgImage.height - 1))
-        let clampedW = min(max(1, Int(region.width)), cgImage.width - clampedX)
-        let clampedH = min(max(1, Int(region.height)), cgImage.height - clampedY)
-        guard clampedW > 0, clampedH > 0 else { return .white }
-
-        let thumbW = 4, thumbH = 4
-        var pixelData = [UInt8](repeating: 0, count: thumbW * thumbH * 4)
-        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: &pixelData, width: thumbW, height: thumbH,
-                                  bitsPerComponent: 8, bytesPerRow: thumbW * 4,
-                                  space: colorSpace,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let cropped = cgImage.cropping(to: CGRect(x: clampedX, y: clampedY, width: clampedW, height: clampedH))
-        else { return .white }
-
-        ctx.draw(cropped, in: CGRect(x: 0, y: 0, width: thumbW, height: thumbH))
-
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
-        let count = CGFloat(thumbW * thumbH)
-        for i in 0..<(thumbW * thumbH) {
-            let base = i * 4
-            r += CGFloat(pixelData[base]) / 255.0
-            g += CGFloat(pixelData[base + 1]) / 255.0
-            b += CGFloat(pixelData[base + 2]) / 255.0
+    /// Keep native Retina pixels for OCR and ink measurement. CGImage crops are
+    /// top-left based, and the editor's image need not start at the view origin.
+    static func crop(screenshot: NSImage, selection: CGRect, drawRect: CGRect) -> CGImage? {
+        guard !selection.isEmpty, !drawRect.isEmpty,
+              let source = screenshot.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let sx = CGFloat(source.width) / drawRect.width
+        let sy = CGFloat(source.height) / drawRect.height
+        let pixels = CGRect(x: (selection.minX - drawRect.minX) * sx,
+                            y: (drawRect.maxY - selection.maxY) * sy,
+                            width: selection.width * sx, height: selection.height * sy)
+        if drawRect.contains(selection) {
+            return source.cropping(to: pixels.integral)
         }
-        return NSColor(deviceRed: r / count, green: g / count, blue: b / count, alpha: 1.0)
+        // A cross-display selection can extend beyond this image. Preserve that
+        // offset so the cropped content isn't stretched across the selection.
+        let region = NSImage(size: selection.size, flipped: false) { _ in
+            screenshot.draw(in: drawRect.offsetBy(dx: -selection.minX, dy: -selection.minY),
+                            from: .zero, operation: .copy, fraction: 1)
+            return true
+        }
+        return region.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
+    /// Measure all source lines together once. A heading or body line has the
+    /// same size and available space regardless of the order batches arrive in.
+    struct Layout {
+        private let regions: [TranslationLayout.Region]
+        private let sizes: [CGFloat]
+        private let groupID = UUID()
+
+        init(blocks: [TranslationLayout.Block], regions: [TranslationLayout.Region]) {
+            self.regions = regions
+            sizes = TranslationText.sourceSizes(blocks, regions: regions)
+        }
+
+        func preview(_ batch: [Int: String]) -> [Annotation] {
+            batch.compactMap { annotation(at: $0.key, translation: $0.value) }
+        }
+
+        func annotations(_ translations: [String]) -> [Annotation] {
+            translations.enumerated().compactMap { annotation(at: $0.offset, translation: $0.element) }
+        }
+
+        private func annotation(at index: Int, translation: String) -> Annotation? {
+            guard sizes.indices.contains(index) else { return nil }
+            let text = translation.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            let region = regions[index]
+            let mask = region.mask
+            let annotation = Annotation(tool: .translateOverlay, startPoint: mask.origin,
+                                        endPoint: CGPoint(x: mask.maxX, y: mask.maxY),
+                                        color: region.background.color, strokeWidth: 0)
+            annotation.text = text
+            annotation.fontSize = sizes[index]
+            // Normalize ink coverage by the estimated em so lines with descenders
+            // keep the same weight as labels with compact glyph bounds.
+            annotation.isBold = region.density * region.ink.height > sizes[index] * 0.235
+            annotation.textDrawRect = region.space
+            annotation.groupID = groupID
+            return annotation
+        }
     }
 }

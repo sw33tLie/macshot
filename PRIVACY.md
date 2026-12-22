@@ -26,6 +26,12 @@ macshot stores the following data locally on your Mac:
 
 macshot integrates with the following optional third-party services. Use of these services is entirely opt-in:
 
+### Screenshot and OCR translation
+- **Google Translate** receives recognized text and the selected languages when you use Google translation. Google is the default engine.
+- **DeepSeek** receives text, translation instructions, model selection and your API authentication header when you select DeepSeek and translate. Your API key is stored in the macOS Keychain and excluded from settings exports. Development and release builds use separate Keychain entries.
+- **Qwen-MT** sends recognized text, source and target language settings, model selection and an API authentication header to Alibaba Cloud Model Studio in the selected region. Keys are stored separately by region in the macOS Keychain, isolated from DeepSeek and excluded from settings exports. Development and release builds use separate entries.
+- Online translation sends text only. Text recognition runs on the Mac. Apple translation uses the system Translation framework.
+
 ### Google Drive
 - **Purpose:** Upload screenshots and recordings to your own Google Drive.
 - **Scope:** `drive.file` — macshot can only access files it created in your Drive. It cannot read, list, or modify any other files in your Drive.

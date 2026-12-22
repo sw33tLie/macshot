@@ -21,7 +21,7 @@ extension VisionOCR {
         cgImage: CGImage,
         completionHandler: @escaping (OCRScanResult) -> Void
     ) {
-        performTextRecognition(cgImage: cgImage) { observations, _ in
+        TranslationOCR.recognize(cgImage) { observations, _ in
             let text = observations.map(\.text).joined(separator: "\n")
             let qrCodes = detectQRCodes(cgImage: cgImage)
             completionHandler(OCRScanResult(text: text, qrCodes: qrCodes))

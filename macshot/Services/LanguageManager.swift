@@ -93,8 +93,8 @@ final class LanguageManager {
         return lang
     }
 
-    func localizedString(_ key: String) -> String {
-        bundle.localizedString(forKey: key, value: nil, table: nil)
+    func localizedString(_ key: String, table: String? = nil) -> String {
+        bundle.localizedString(forKey: key, value: nil, table: table)
     }
 
     private func reload() {
@@ -111,4 +111,9 @@ final class LanguageManager {
 /// Shorthand for localized string lookup.
 func L(_ key: String) -> String {
     LanguageManager.shared.localizedString(key)
+}
+
+/// Translation settings use English keys as the fallback for locales without this table.
+func translationLabel(_ key: String) -> String {
+    LanguageManager.shared.localizedString(key, table: "Translation")
 }
