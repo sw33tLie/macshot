@@ -138,6 +138,10 @@ enum ArrowStyle: Int, CaseIterable {
 }
 
 class Annotation {
+    // Avoid the synthesized isolated deinitializer crashing on older Swift runtimes
+    // when discarding annotations (swiftlang/swift#88036, reproduced on macOS 15).
+    deinit {}
+
     let tool: AnnotationTool
     var startPoint: NSPoint
     var endPoint: NSPoint
@@ -155,7 +159,7 @@ class Annotation {
     var outlineGlowImage: NSImage?   // cached selection outline glow (invalidated on move/change)
     var outlineGlowRect: NSRect = .zero  // the rect the cached glow covers
     var textImage: NSImage?   // snapshot of the NSTextView at commit time — drawn as-is, no coord math
-    var textDrawRect: NSRect = .zero  // where to draw textImage in OverlayView coords
+    var textDrawRect: NSRect = .zero  // canvas frame for textImage or available space for a translation
     var fontSize: CGFloat = 20
     var isBold: Bool = false
     var isItalic: Bool = false
@@ -1785,7 +1789,8 @@ class Annotation {
                 let disc = b * b - 4 * a * c
                 guard a > 0, disc >= 0 else { return innerBase }
                 let root = sqrt(disc)
-                let candidates = [(-b - root) / (2 * a), (-b + root) / (2 * a)]
+                let roots: [CGFloat] = [(-b - root) / (2 * a), (-b + root) / (2 * a)]
+                let candidates = roots
                     .filter { $0 >= 0 && $0 <= 1 }
                     .sorted()
                 guard let t = candidates.first else { return innerBase }
@@ -2557,53 +2562,18 @@ class Annotation {
     // MARK: - Translate overlay
 
     private func drawTranslateOverlay() {
-        guard let translatedText = text, !translatedText.isEmpty else { return }
-
-        let rect = boundingRect
-        guard rect.width > 2, rect.height > 2 else { return }
-
-        // Background: use `color` (sampled avg color stored at creation time)
-        // with a slight blur-like fill behind text
-        let bgColor = color
-        let bgPath = NSBezierPath(roundedRect: rect, xRadius: 3, yRadius: 3)
-        bgColor.setFill()
-        bgPath.fill()
-
-        // Determine contrasting text color
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        bgColor.usingColorSpace(.deviceRGB)?.getRed(&r, green: &g, blue: &b, alpha: &a)
-        let luminance = 0.299 * r + 0.587 * g + 0.114 * b
-        let textColor: NSColor = luminance > 0.55 ? .black : .white
-
-        // Fit text into the rect — start at stored fontSize, shrink if needed
-        let hPad: CGFloat = 3
-        let vPad: CGFloat = 2
-        let availW = rect.width - hPad * 2
-        let availH = rect.height - vPad * 2
-
-        var fs = max(8, fontSize)
-        var attrStr: NSAttributedString
-        repeat {
-            let font = NSFont.systemFont(ofSize: fs, weight: .medium)
-            attrStr = NSAttributedString(string: translatedText, attributes: [
-                .font: font,
-                .foregroundColor: textColor,
-            ])
-            let needed = attrStr.boundingRect(
-                with: NSSize(width: availW, height: .greatestFiniteMagnitude),
-                options: [.usesLineFragmentOrigin, .usesFontLeading]
-            )
-            if needed.height <= availH || fs <= 8 { break }
-            fs -= 1
-        } while fs > 8
-
-        // Draw text top-aligned within the block
-        let textRect = NSRect(
-            x: rect.minX + hPad,
-            y: rect.minY + vPad,
-            width: availW,
-            height: availH
-        )
-        attrStr.draw(with: textRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
+        let mask = boundingRect
+        guard let text, !text.isEmpty, !mask.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
+        // Only erase the source. Keep surrounding whitespace, rules and neighboring
+        // cells intact. Older saved translations only have the original rectangle.
+        let area = textDrawRect.isEmpty ? mask : textDrawRect
+        let background = color.usingColorSpace(.sRGB) ?? .white
+        let luminance = 0.299 * background.redComponent + 0.587 * background.greenComponent
+            + 0.114 * background.blueComponent
+        let foreground = NSColor(srgbRed: 0.14, green: 0.14, blue: 0.14, alpha: 1)
+        background.setFill()
+        mask.fill()
+        let layout = TranslationText(text, size: fontSize, bold: isBold, anchor: mask, space: area)
+        layout.draw(in: context, color: luminance > 0.55 ? foreground : .white)
     }
 }

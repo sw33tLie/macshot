@@ -75,7 +75,7 @@ extension OverlayView {
 
     func showTranslatePopover(anchorRect: NSRect, anchorView: NSView? = nil) {
         if PopoverHelper.toggleClosedIfOpen() { return }
-        let languages = TranslationService.availableLanguages
+        let languages = TranslationService.targetLanguages
         let currentCode = TranslationService.targetLanguage
 
         let showPopover: ([String: Bool]?) -> Void = { [weak self] appleAvailability in
@@ -590,27 +590,50 @@ extension OverlayView {
 
     func performTranslate(targetLang: String) {
         guard state == .selected, let screenshot = screenshotImage else { return }
-        annotations.removeAll { $0.tool == .translateOverlay }
-        isTranslating = true
-        needsDisplay = true
+        let request = TranslationService.Request(target: targetLang)
+        let drawRect = captureDrawRect
+        if translationRequest?.options == request.options { return }
+        removeTranslationOverlays()
+        if let cached = translationCache[drawRect, request.options] {
+            translationRequest = nil
+            showTranslation(cached)
+            return
+        }
 
-        TranslateOverlay.translate(
-            screenshot: screenshot, selectionRect: selectionRect, captureDrawRect: captureDrawRect,
-            targetLang: targetLang,
-            onError: { [weak self] msg in
-                self?.isTranslating = false
-                self?.showOverlayError(msg)
-                self?.needsDisplay = true
+        translationRequest = request
+        needsDisplay = true
+        translateSelection(screenshot, selectionRect, drawRect, request,
+            { [weak self] batch in
+                guard let self, self.translationRequest === request, self.captureDrawRect == drawRect else { return }
+                self.translationPreview.append(contentsOf: batch)
             },
-            completion: { [weak self] anns in
-                guard let self = self else { return }
-                self.isTranslating = false
-                self.annotations.removeAll { $0.tool == .translateOverlay }
-                self.annotations.append(contentsOf: anns)
-                self.undoStack.append(contentsOf: anns.map { .added($0) })
-                self.redoStack.removeAll()
+            { [weak self] msg in
+                guard let self, self.translationRequest === request else { return }
+                self.translateEnabled = false
+                self.rebuildToolbarLayout()
+                self.showOverlayError(msg)
                 self.needsDisplay = true
+            },
+            { [weak self] anns in
+                guard let self, self.translationRequest === request else { return }
+                self.translationRequest = nil
+                guard !anns.isEmpty, self.captureDrawRect == drawRect else {
+                    self.translateEnabled = false
+                    self.rebuildToolbarLayout()
+                    return
+                }
+                self.translationCache[drawRect, request.options] = anns
+                self.showTranslation(anns)
             }
         )
+    }
+
+    private func showTranslation(_ templates: [Annotation]) {
+        // Keep mutable canvas annotations separate from the cached geometry.
+        let overlays = templates.map { $0.clone() }
+        annotations.append(contentsOf: overlays)
+        undoStack.append(contentsOf: overlays.map { .added($0) })
+        redoStack.removeAll()
+        needsDisplay = true
     }
 }

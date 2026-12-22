@@ -1,5 +1,57 @@
 import Cocoa
 
+/// Keep provisional batches out of the editor, its undo manager and the next
+/// request's source text. Indices always refer to the original OCR lines.
+@MainActor
+struct OCRTranslationPreview {
+    private let editor: NSTextView
+    private let preview: NSTextView
+    private var lines: [String]
+
+    init(editor: NSTextView, lines: [String]) {
+        self.editor = editor
+        self.lines = lines
+        preview = NSTextView(frame: editor.frame)
+        preview.isEditable = false
+        preview.isSelectable = true
+        preview.isRichText = false
+        preview.font = editor.font
+        preview.textContainerInset = editor.textContainerInset
+        preview.isVerticallyResizable = true
+        preview.isHorizontallyResizable = false
+        preview.textContainer?.widthTracksTextView = true
+        preview.autoresizingMask = [.width, .height]
+        preview.drawsBackground = false
+    }
+
+    @discardableResult
+    mutating func show(_ batch: [Int: String]) -> String {
+        for (index, value) in batch where lines.indices.contains(index) {
+            lines[index] = value
+        }
+        let scroll = preview.enclosingScrollView ?? editor.enclosingScrollView
+        let origin = scroll?.contentView.bounds.origin ?? .zero
+        preview.string = lines.joined(separator: "\n")
+        if scroll?.documentView === editor {
+            let focused = editor.window?.firstResponder === editor
+            scroll?.documentView = preview
+            if focused { preview.window?.makeFirstResponder(preview) }
+        }
+        preview.scroll(origin)
+        return preview.string
+    }
+
+    func dismiss() {
+        guard let scroll = preview.enclosingScrollView, scroll.documentView === preview else { return }
+        let focused = preview.window?.firstResponder === preview
+        let origin = scroll.contentView.bounds.origin
+        editor.setFrameSize(NSSize(width: scroll.contentSize.width, height: editor.frame.height))
+        scroll.documentView = editor
+        if focused { editor.window?.makeFirstResponder(editor) }
+        editor.scroll(origin)
+    }
+}
+
 class OCRResultController: NSObject {
 
     private var window: NSPanel?
@@ -8,11 +60,15 @@ class OCRResultController: NSObject {
     private var translateButton: NSButton?
     private var langPopup: NSPopUpButton?
     private var copyButton: NSButton?
+    private var aiSearchButton: NSButton?
     private var spinnerView: NSProgressIndicator?
 
     private var originalText: String
     private var qrCodes: [QRCodePayload]
     private var isShowingTranslation = false
+    private var translationRequest: TranslationService.Request?
+    private var translationPreview: OCRTranslationPreview?
+    private var translationCache = TranslationService.Cache<String, String>()
 
     /// Invoked once when the window closes (either close button or title-bar
     /// red-X), so the owner can drop its reference to this controller.
@@ -116,20 +172,12 @@ class OCRResultController: NSObject {
         headerRow.addArrangedSubview(langLabel)
 
         let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        for lang in TranslationService.availableLanguages {
-            popup.addItem(withTitle: lang.name)
-            popup.lastItem?.representedObject = lang.code
-        }
-        // Select saved language
-        let savedCode = TranslationService.targetLanguage
-        if let idx = TranslationService.availableLanguages.firstIndex(where: { $0.code == savedCode }) {
-            popup.selectItem(at: idx)
-        }
         popup.target = self
         popup.action = #selector(languageChanged(_:))
         popup.widthAnchor.constraint(equalToConstant: 150).isActive = true
         headerRow.addArrangedSubview(popup)
         self.langPopup = popup
+        refreshLanguages()
 
         // Translate button
         let translateBtn = NSButton(title: L("Translate"), target: self, action: #selector(toggleTranslate))
@@ -201,6 +249,7 @@ class OCRResultController: NSObject {
         aiSearchBtn.frame = NSRect(x: rightW - 220, y: (footerH - 28) / 2, width: 100, height: 28)
         aiSearchBtn.autoresizingMask = [.minXMargin]
         footer.addSubview(aiSearchBtn)
+        self.aiSearchButton = aiSearchBtn
 
         let qrSectionH = qrCodes.isEmpty ? CGFloat(0) : min(CGFloat(46 + qrCodes.count * 36), 168)
 
@@ -330,6 +379,8 @@ class OCRResultController: NSObject {
     }
 
     private func tearDown() {
+        finishTranslation()
+        translationCache = .init()
         textView?.discardUndoHistory()
         textView = nil
         window?.delegate = nil
@@ -342,6 +393,18 @@ class OCRResultController: NSObject {
     }
 
     // MARK: - Actions
+
+    private func refreshLanguages() {
+        guard let popup = langPopup else { return }
+        let languages = TranslationService.targetLanguages
+        guard popup.itemArray.compactMap({ $0.representedObject as? String }) != languages.map(\.code) else { return }
+        popup.removeAllItems()
+        for lang in languages {
+            popup.addItem(withTitle: lang.name)
+            popup.lastItem?.representedObject = lang.code
+        }
+        popup.selectItem(at: popup.indexOfItem(withRepresentedObject: TranslationService.targetLanguage))
+    }
 
     @objc private func copyAll() {
         let text = textView?.string ?? ""
@@ -377,13 +440,15 @@ class OCRResultController: NSObject {
         guard let code = sender.selectedItem?.representedObject as? String else { return }
         TranslationService.targetLanguage = code
         // If currently showing translation, re-translate with new language
-        if isShowingTranslation {
+        if isShowingTranslation || translationRequest != nil {
             performTranslation(targetLang: code)
         }
     }
 
     @objc private func toggleTranslate() {
-        if isShowingTranslation {
+        if translationRequest != nil {
+            finishTranslation()
+        } else if isShowingTranslation {
             restoreOriginal()
         } else {
             let code = (langPopup?.selectedItem?.representedObject as? String)
@@ -393,28 +458,22 @@ class OCRResultController: NSObject {
     }
 
     @objc private func restoreOriginal() {
-        isShowingTranslation = false
-        setTextViewString(originalText)  // registers undo back to translated state
-        translateButton?.title = L("Translate")
-        updateCharCount(for: originalText)
+        setTextViewString(originalText, translated: false)
     }
 
     /// Sets the text view string and registers an undo action that restores
     /// the previous string AND flips isShowingTranslation + button title.
-    private func setTextViewString(_ newText: String) {
-        guard let tv = textView, let um = tv.undoManager else {
-            textView?.string = newText
-            return
-        }
+    private func setTextViewString(_ newText: String, translated: Bool) {
+        guard let tv = textView else { return }
         let previousText = tv.string
         let wasShowingTranslation = isShowingTranslation
+        isShowingTranslation = translated
         tv.string = newText
-        um.registerUndo(withTarget: self) { [weak self] target in
-            guard let self = self else { return }
-            self.isShowingTranslation = wasShowingTranslation
-            self.setTextViewString(previousText)
-            self.translateButton?.title = wasShowingTranslation ? L("Show Original") : L("Translate")
-            self.updateCharCount(for: previousText)
+        translateButton?.title = translated ? L("Show Original") : L("Translate")
+        updateCharCount(for: newText)
+        guard let um = tv.undoManager else { return }
+        um.registerUndo(withTarget: self) { target in
+            target.setTextViewString(previousText, translated: wasShowingTranslation)
         }
         um.setActionName(L("Translation"))
     }
@@ -425,25 +484,45 @@ class OCRResultController: NSObject {
         guard !sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !sourceText.hasPrefix("(No text") else { return }
 
-        translateButton?.isEnabled = false
+        let request = TranslationService.Request(target: targetLang)
+        finishTranslation()
+        if let cached = translationCache[sourceText, request.options] {
+            setTextViewString(cached, translated: true)
+            return
+        }
+        translateButton?.title = L("Cancel")
         spinnerView?.isHidden = false
         spinnerView?.startAnimation(nil)
 
         // Split into lines for per-line translation (preserves layout)
         let lines = sourceText.components(separatedBy: "\n")
-        let nonEmpty = lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let trimmed = lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-        TranslationService.translateBatch(texts: nonEmpty, targetLang: targetLang) { [weak self] result in
-            guard let self = self else { return }
-            self.spinnerView?.stopAnimation(nil)
-            self.spinnerView?.isHidden = true
-            self.translateButton?.isEnabled = true
+        let visibleText = tv.string
+        translationRequest = request
+        request.translate(trimmed, onBatch: { [weak self] batch in
+            Task { @MainActor [weak self] in
+                guard let self, self.translationRequest === request, let editor = self.textView,
+                      editor.string == visibleText, !editor.hasMarkedText() else { return }
+                if self.translationPreview == nil {
+                    self.translationPreview = OCRTranslationPreview(editor: editor, lines: lines)
+                    self.copyButton?.isEnabled = false
+                    self.aiSearchButton?.isEnabled = false
+                }
+                if let text = self.translationPreview?.show(batch) {
+                    self.updateCharCount(for: text)
+                }
+            }
+        }) { [weak self] result in
+            guard let self, self.translationRequest === request else { return }
+            self.finishTranslation()
+            guard self.textView?.string == visibleText, self.textView?.hasMarkedText() == false else { return }
 
             switch result {
             case .failure(let error):
                 let alert = NSAlert()
                 alert.messageText = L("Translation Failed")
-                alert.informativeText = error.localizedDescription
+                alert.informativeText = TranslationService.message(for: error)
                 alert.alertStyle = .warning
                 if let window = self.window { alert.beginSheetModal(for: window) }
 
@@ -458,12 +537,26 @@ class OCRResultController: NSObject {
                     }
                 }
                 let translatedText = result.joined(separator: "\n")
-                self.isShowingTranslation = true
-                self.setTextViewString(translatedText)
-                self.translateButton?.title = L("Show Original")
-                self.updateCharCount(for: translatedText)
+                self.originalText = sourceText
+                self.translationCache[sourceText, request.options] = translatedText
+                self.setTextViewString(translatedText, translated: true)
             }
         }
+    }
+
+    private func finishTranslation() {
+        translationRequest?.cancel()
+        translationRequest = nil
+        if let translationPreview {
+            translationPreview.dismiss()
+            self.translationPreview = nil
+            copyButton?.isEnabled = true
+            aiSearchButton?.isEnabled = true
+            updateCharCount(for: textView?.string ?? "")
+        }
+        spinnerView?.stopAnimation(nil)
+        spinnerView?.isHidden = true
+        translateButton?.title = isShowingTranslation ? L("Show Original") : L("Translate")
     }
 
     private func updateCharCount(for text: String) {
@@ -474,6 +567,10 @@ class OCRResultController: NSObject {
 }
 
 extension OCRResultController: NSWindowDelegate {
+    func windowDidBecomeKey(_ notification: Notification) {
+        refreshLanguages()
+    }
+
     func windowWillClose(_ notification: Notification) {
         // Fires for both the title-bar red-X and the in-app close() path. Nil
         // out our retained references and return focus exactly once.
