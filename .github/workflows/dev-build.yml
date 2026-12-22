@@ -1,0 +1,117 @@
+name: Dev Build (unsigned)
+
+# Manual-only build of macshot Offline for local testing, ad-hoc signed instead
+# of Developer ID signed. Needs no Apple secrets, so it works on forks.
+#
+# Using the artifact: download and unzip it, then either right-click → Open the
+# app or strip the quarantine attribute first:
+#   xattr -dr com.apple.quarantine "/path/to/macshot Offline.app"
+# Screen Recording permission has to be granted to the app manually, like any
+# non-notarized screenshot build.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: macos-26        # match the release toolchain (macOS 26 SDK)
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Select Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then XC=$(ls -d /Applications/Xcode*.app | sort -V | tail -1); fi
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - name: Build macshot Offline (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project macshot.xcodeproj \
+            -scheme macshot \
+            -configuration Release \
+            -derivedDataPath build-offline \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="OFFLINE" \
+            MACSHOT_BUNDLE_ID="com.sw33tlie.macshot.offline" \
+            MACSHOT_PRODUCT_NAME="macshot Offline" \
+            INFOPLIST_KEY_CFBundleDisplayName="macshot Offline" \
+            INFOPLIST_KEY_CFBundleName="macshot Offline" \
+            build \
+            | { grep -E "error:|\*\* BUILD" || true; }
+          exit ${PIPESTATUS[0]}
+
+      # Ad-hoc signing is what lets arm64 macs launch the build at all. Same
+      # innermost → outermost order as the release signing: Sparkle's XPC
+      # services must stay free of the app's sandbox entitlements.
+      - name: Ad-hoc sign
+        run: |
+          APP="build-offline/Build/Products/Release/macshot Offline.app"
+          [ -d "$APP" ] || { echo "app not found at $APP"; exit 1; }
+
+          python3 << 'PYEOF'
+          import plistlib
+          from pathlib import Path
+
+          entitlements = plistlib.loads(Path("macshot/macshot.entitlements").read_bytes())
+          entitlements["com.apple.security.temporary-exception.mach-lookup.global-name"] = [
+              "com.sw33tlie.macshot.offline-spks",
+              "com.sw33tlie.macshot.offline-spki",
+          ]
+          Path("/tmp/macshot-offline.entitlements").write_bytes(plistlib.dumps(entitlements))
+          PYEOF
+
+          find "$APP/Contents" -name "*.xpc" -print0 | while IFS= read -r -d '' xpc; do
+            echo "Signing XPC: $xpc"
+            codesign --force --sign - "$xpc"
+          done
+
+          find "$APP/Contents" -name "*.app" -print0 | while IFS= read -r -d '' helper; do
+            echo "Signing helper: $helper"
+            codesign --force --sign - "$helper"
+          done
+
+          AUTOUPDATE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate"
+          if [ -f "$AUTOUPDATE" ]; then
+            echo "Signing Autoupdate"
+            codesign --force --sign - "$AUTOUPDATE"
+          fi
+
+          find "$APP/Contents" -name "*.dylib" -print0 | while IFS= read -r -d '' f; do
+            echo "Signing dylib: $f"
+            codesign --force --sign - "$f"
+          done
+
+          find "$APP/Contents" -name "*.framework" -print0 | while IFS= read -r -d '' f; do
+            echo "Signing framework: $f"
+            codesign --force --sign - "$f"
+          done
+
+          echo "Signing main app"
+          codesign --force --sign - \
+            --entitlements /tmp/macshot-offline.entitlements \
+            "$APP"
+
+          codesign --verify --deep --strict "$APP" && echo "ad-hoc signature verifies"
+
+      - name: Zip app
+        run: |
+          cd "build-offline/Build/Products/Release"
+          ditto -c -k --keepParent "macshot Offline.app" "macshot-Offline-dev.zip"
+          ls -lh macshot-Offline-dev.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macshot-Offline-dev
+          path: build-offline/Build/Products/Release/macshot-Offline-dev.zip
+          retention-days: 14

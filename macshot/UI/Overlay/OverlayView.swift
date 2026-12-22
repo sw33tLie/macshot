@@ -703,6 +703,19 @@ class OverlayView: NSView {
     private var smartMarkerLineHeight: CGFloat?  // detected text line height at cursor (smart marker)
     private var colorSamplerPoint: NSPoint = .zero  // canvas space, for color picker tool
     private var colorSamplerBitmap: NSBitmapImageRep?  // cached bitmap for fast pixel sampling
+    // PixPin-style color picker magnifier (Option toggles / always, per settings)
+    private var magnifierPanelView: MagnifierPanelView?  // sibling above self, click-through
+    private var magnifierKeyMonitor: Any?
+    private var magnifierFlagsMonitor: Any?
+    private var magnifierShiftWasDown = false
+    private var magnifierOptionWasDown = false
+    /// Shared across the per-screen overlays: a tap of Option must toggle once
+    /// globally, not once per display, and Esc on one display hides it everywhere.
+    private static var magnifierToggledOn = false
+    /// Identity-keyed rasterization cache: compositedImage() is itself cached,
+    /// so the CGImage for it only has to be rendered once per annotation change
+    /// instead of on every magnifier frame.
+    private var magnifierCachedCGImage: (source: NSImage, cg: CGImage)?
     // Auto-measure preview (live while holding 1 or 2 key)
     private var autoMeasurePreview: Annotation?  // temporary, drawn but not in annotations[]
     private var autoMeasureVertical: Bool = true  // true = "1" key, false = "2" key
@@ -1228,9 +1241,10 @@ class OverlayView: NSView {
         window?.makeFirstResponder(self)
         window?.acceptsMouseMovedEvents = true
         let area = NSTrackingArea(
-            rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect],
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
             owner: self, userInfo: nil)
         addTrackingArea(area)
+        installMagnifierMonitors()
 
         // Don't run the initial snap query here — it fires before the screenshot
         // arrives (async capture). The snap query is triggered when screenshotImage
@@ -1278,6 +1292,10 @@ class OverlayView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+
+        // The color magnifier follows the mouse in every state, including the
+        // modes that early-return below (anchored selection, keyboard move).
+        updateMagnifierPanel()
 
         // Anchored selection (right-click in idle → track cursor without
         // holding a button). Shares all modifier behaviour with drag-based
@@ -1430,6 +1448,12 @@ class OverlayView: NSView {
         drawingCursorPoint = .zero
         smartMarkerLineHeight = nil
         invalidateCursorPreview(oldCanvas: oldPoint, newCanvas: oldPoint, radius: radius)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        // The magnifier must not stay frozen on screen when the mouse leaves
+        // for another display — visibility is derived, so just refresh.
+        updateMagnifierPanel()
     }
 
     // Custom cursors
@@ -2518,6 +2542,12 @@ class OverlayView: NSView {
         // Instant tooltip for hovered toolbar button
         drawHoveredTooltip()
 
+        // The magnifier renders in its own click-through view above everything
+        // (toolbar strips are subviews of the overlay and would cover anything
+        // drawn here). Refreshing from draw() keeps its pixels honest when the
+        // image changes under a stationary cursor — undo/redo, effect toggles.
+        updateMagnifierPanel()
+
     }
     private static let helperFont = NSFont.systemFont(ofSize: 13, weight: .medium)
     private static let helperSmallFont = NSFont.systemFont(ofSize: 12, weight: .regular)
@@ -2535,7 +2565,7 @@ class OverlayView: NSView {
     }
 
     private func drawIdleHelperText() {
-        let line1: String
+        var line1: String
         let line3state: String
         switch snapMode {
         case .window:
@@ -2547,6 +2577,9 @@ class OverlayView: NSView {
         case .off:
             line1 = L("Drag to select  ·  Click for full screen")
             line3state = L("OFF")
+        }
+        if MagnifierMode.current == .optionToggle {
+            line1 += L("  ·  ⌥ color picker")
         }
         let line3prefix = L("Snap mode: ")
         let line3suffix = L("  (Tab to switch)")
@@ -3774,11 +3807,44 @@ class OverlayView: NSView {
     private func sampleColor(from image: NSImage, at canvasPoint: NSPoint) -> (
         color: NSColor, hex: String
     )? {
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+        guard let sample = sampleColorComponents(from: image, at: canvasPoint) else { return nil }
+        let hex = String(format: "#%02X%02X%02X", sample.r, sample.g, sample.b)
+        return (sample.color, hex)
+    }
+
+    /// RGB components of the pixel at a canvas-space point, using the identity-cached
+    /// CGImage so repeated samples don't re-rasterize the composited image.
+    private func sampleColorComponents(from image: NSImage, at canvasPoint: NSPoint) -> (
+        r: Int, g: Int, b: Int, color: NSColor
+    )? {
+        guard let location = cgPixelLocation(in: image, at: canvasPoint),
+              let sample = samplePixel(in: location.cgImage, x: location.x, y: location.y) else {
             return nil
         }
+        return sample
+    }
+
+    /// CGImage for an NSImage, cached by image identity. compositedImage() returns a
+    /// stable object across mouse tracking, so the rasterization cost is paid once per
+    /// annotation change rather than once per frame.
+    private func cachedCGImage(for image: NSImage) -> CGImage? {
+        if let cached = magnifierCachedCGImage, cached.source === image { return cached.cg }
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        magnifierCachedCGImage = (image, cg)
+        return cg
+    }
+
+    /// Map a canvas-space point to integer pixel coordinates in the image's CGImage
+    /// pixel space (top-left origin). Returns nil outside the image.
+    private func cgPixelLocation(in image: NSImage, at canvasPoint: NSPoint) -> (
+        cgImage: CGImage, x: Int, y: Int
+    )? {
+        guard let cgImage = cachedCGImage(for: image) else { return nil }
         let imgSize = image.size
         let drawRect = captureDrawRect
+        guard drawRect.width > 0, drawRect.height > 0, imgSize.width > 0, imgSize.height > 0 else {
+            return nil
+        }
 
         let px = (canvasPoint.x - drawRect.origin.x) * imgSize.width / drawRect.width
         let py = (canvasPoint.y - drawRect.origin.y) * imgSize.height / drawRect.height
@@ -3790,8 +3856,13 @@ class OverlayView: NSView {
         let cgX = Int(px * scaleX)
         let cgY = Int(CGFloat(cgImage.height) - 1 - py * scaleY)  // flip Y for CGImage (top-left origin)
         guard cgX >= 0, cgX < cgImage.width, cgY >= 0, cgY < cgImage.height else { return nil }
+        return (cgImage, cgX, cgY)
+    }
 
-        // Render the single pixel into a known-format 1×1 sRGB bitmap to get correct raw values.
+    /// Render a single pixel into a known-format 1×1 sRGB bitmap to get correct raw values.
+    private func samplePixel(in cgImage: CGImage, x cgX: Int, y cgY: Int) -> (
+        r: Int, g: Int, b: Int, color: NSColor
+    )? {
         let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
         guard
             let ctx = CGContext(
@@ -3810,14 +3881,218 @@ class OverlayView: NSView {
         let a = CGFloat(ptr[3]) / 255
         guard a > 0 else { return nil }
         // Undo premultiplication
-        let r = UInt8(min(255, CGFloat(ptr[0]) / a))
-        let g = UInt8(min(255, CGFloat(ptr[1]) / a))
-        let b = UInt8(min(255, CGFloat(ptr[2]) / a))
-
-        let hex = String(format: "#%02X%02X%02X", r, g, b)
+        let r = Int(min(255, CGFloat(ptr[0]) / a))
+        let g = Int(min(255, CGFloat(ptr[1]) / a))
+        let b = Int(min(255, CGFloat(ptr[2]) / a))
         let color = NSColor(
             srgbRed: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
-        return (color, hex)
+        return (r, g, b, color)
+    }
+
+    // MARK: - Color picker magnifier
+
+    /// Whether the magnifier panel should be on screen right now. Fully derived —
+    /// draw/tracking read it fresh every time, so state changes (text editing,
+    /// recording, mouse leaving) never leave a stale panel behind.
+    private var magnifierIsVisible: Bool {
+        guard !isEditorMode, !isScrollCapturing, !isRecording, !isRecognizingText,
+              screenshotImage != nil, textEditView == nil,
+              let window, window.isVisible, window.frame.contains(NSEvent.mouseLocation)
+        else { return false }
+        switch MagnifierMode.current {
+        case .off: return false
+        case .always: return true
+        case .optionToggle: return Self.magnifierToggledOn
+        }
+    }
+
+    /// Mouse position in view coordinates, read live rather than from an event.
+    private func liveMouseViewPoint() -> NSPoint? {
+        guard let window else { return nil }
+        return convert(window.mouseLocationOutsideOfEventStream, from: nil)
+    }
+
+    /// Re-derive the magnifier content and hand it to the click-through panel
+    /// view. Called from mouse events, flags changes and draw(). Because the
+    /// panel is a sibling above the overlay rather than ink inside it, moving
+    /// the magnifier costs no overlay redraw at all.
+    private func updateMagnifierPanel() {
+        guard let panel = magnifierPanelView else { return }
+        guard magnifierIsVisible,
+              let live = liveMouseViewPoint(),
+              let image = compositedImage() ?? screenshotImage,
+              let location = cgPixelLocation(in: image, at: viewToCanvas(live)),
+              let sample = samplePixel(in: location.cgImage, x: location.x, y: location.y)
+        else {
+            panel.content = nil
+            return
+        }
+        panel.content = MagnifierPanelView.Content(
+            cgImage: location.cgImage,
+            centerPixelX: location.x,
+            centerPixelY: location.y,
+            cursorView: live,
+            colorText: MagnifierColorFormat.current.format(r: sample.r, g: sample.g, b: sample.b),
+            coordText: magnifierCoordinateText(at: live),
+            copyHint: L("C copy"),
+            formatHint: L("⇧ format"),
+            closeHint: MagnifierMode.current == .optionToggle ? L("⌥ close") : nil)
+    }
+
+    /// Key events for the magnifier arrive through local monitors rather than
+    /// keyDown/flagsChanged: those only reach the key window, while the mouse —
+    /// and therefore the magnifier — can be on another display's overlay.
+    private func installMagnifierMonitors() {
+        guard !isEditorMode, magnifierKeyMonitor == nil else { return }
+        // Fresh capture session: overlays are created per capture, so this is
+        // the point where a leftover toggle must not leak into the new session.
+        Self.magnifierToggledOn = false
+        // The panel lives as a sibling above the overlay: the toolbar strips are
+        // subviews of the overlay itself, so anything the overlay draws would
+        // composite underneath them no matter what.
+        if magnifierPanelView == nil, let parent = superview {
+            let panel = MagnifierPanelView(frame: frame)
+            panel.autoresizingMask = [.width, .height]
+            panel.isHidden = true
+            parent.addSubview(panel, positioned: .above, relativeTo: self)
+            magnifierPanelView = panel
+        }
+        magnifierKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.handleMagnifierKeyDown(event) else { return event }
+            return nil
+        }
+        magnifierFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+            self?.handleMagnifierFlagsChanged(event)
+            return event
+        }
+    }
+
+    /// Returns true when the event was consumed.
+    private func handleMagnifierKeyDown(_ event: NSEvent) -> Bool {
+        guard magnifierIsVisible else { return false }
+        // Typing in a popover's text field (hex entry, emoji search) must win
+        // even though the popover floats inside the overlay frame.
+        if ForeignTextEditing.isActive(outside: window) || PopoverHelper.isVisible { return false }
+
+        // Esc closes a toggled-on magnifier instead of cancelling the capture:
+        // the visible panel reads as a mode the user is inside, and modes are
+        // what Esc conventionally backs out of. A second Esc still cancels.
+        if event.keyCode == 53, MagnifierMode.current == .optionToggle, Self.magnifierToggledOn {
+            Self.magnifierToggledOn = false
+            updateMagnifierPanel()
+            return true
+        }
+
+        // Arrow keys nudge the cursor one image pixel for precision aiming.
+        // PixPin's WASD is not an option here — macshot's tool shortcuts occupy
+        // a/s — and the overlay's own uses of arrows win: a selected annotation
+        // keeps its nudge, and mid-drag the cursor must stay glued to the drag.
+        if (123...126).contains(event.keyCode) {
+            if !magnifierDragInProgress, selectedAnnotations.isEmpty {
+                warpCursorForMagnifier(keyCode: event.keyCode)
+                return true
+            }
+            return false
+        }
+
+        let mods = KeyboardShortcutMatcher.modifiers(in: event)
+        guard !mods.contains(.command), !mods.contains(.control) else { return false }
+        guard KeyboardShortcutMatcher.semanticCharacter(for: event) == "c" else { return false }
+        copyMagnifierColor()
+        return true
+    }
+
+    private func handleMagnifierFlagsChanged(_ event: NSEvent) {
+        // A tap of Option toggles the magnifier. Only the overlay the mouse is on
+        // evaluates the tap: every overlay sees every flagsChanged, so without
+        // that gate one tap would flip the shared state once per display. Mid-drag
+        // taps are ignored — Option is a drag modifier there (resize-from-center
+        // and friends), not a color picking gesture.
+        let optionDown = event.modifierFlags.contains(.option)
+        if optionDown, !magnifierOptionWasDown, MagnifierMode.current == .optionToggle,
+           !magnifierDragInProgress, window?.frame.contains(NSEvent.mouseLocation) == true {
+            Self.magnifierToggledOn.toggle()
+        }
+        magnifierOptionWasDown = optionDown
+
+        // Toggling doesn't move the mouse, so the panel needs an explicit refresh.
+        updateMagnifierPanel()
+
+        // Shift press cycles the color format, except mid-drag where Shift means
+        // constrain — dropping the cycle there costs nothing since the format is
+        // persistent and can be cycled back once the drag ends.
+        let shiftDown = event.modifierFlags.contains(.shift)
+        if shiftDown, !magnifierShiftWasDown, magnifierIsVisible, !magnifierDragInProgress {
+            MagnifierColorFormat.current = MagnifierColorFormat.current.next
+            updateMagnifierPanel()
+        }
+        magnifierShiftWasDown = shiftDown
+    }
+
+    private var magnifierDragInProgress: Bool {
+        state == .selecting || isAnchoredSelecting || currentAnnotation != nil
+            || isResizingSelection || isDraggingAnnotation || isResizingAnnotation || isRotatingAnnotation
+    }
+
+    /// Copy the color under the magnifier in the active format without changing
+    /// any tool color. In idle state the copy finishes the capture (nothing is
+    /// lost — no selection exists yet).
+    private func copyMagnifierColor() {
+        guard let live = liveMouseViewPoint(),
+              let image = compositedImage() ?? screenshotImage,
+              let sample = sampleColorComponents(from: image, at: viewToCanvas(live)) else { return }
+        let text = MagnifierColorFormat.current.format(r: sample.r, g: sample.g, b: sample.b)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+
+        // The confirmation floats in its own panel: in the copy-and-exit flow
+        // the overlay is gone a beat later, and in every other state the toast
+        // next to the cursor beats a banner at the far end of the screen.
+        ColorCopyToastController.show(color: sample.color, text: text)
+        if state == .idle {
+            overlayDelegate?.overlayViewDidCancel()
+        } else if MagnifierMode.current == .optionToggle {
+            // Copying concludes the picking intent: once the color is out, the
+            // panel is just noise. Always-on mode is exempt: there is no picking
+            // session to end when the user asked for permanent display.
+            Self.magnifierToggledOn = false
+            updateMagnifierPanel()
+        }
+    }
+
+    /// Move the cursor one point in the arrow direction, then refresh the panel
+    /// explicitly — warping generates no mouse events. Everything happens in
+    /// Quartz global display space (top-left origin), read and written in the
+    /// same space, so no conversion is needed, and no permissions are required.
+    ///
+    /// The window server quantizes warped positions to whole points (verified
+    /// empirically: a +0.5 warp lands back on the same integer, so half-point
+    /// steps can never move the cursor right/down — sub-point positioning is
+    /// impossible). The targets below therefore snap to the next integer
+    /// boundary in the direction of travel, which keeps every keypress within
+    /// (0, 1] pt even from a fractional physical-mouse position instead of up
+    /// to 2 pt. One point is two image pixels on 2x Retina — finer aiming is
+    /// still possible with the physical mouse, whose positions are fractional.
+    private func warpCursorForMagnifier(keyCode: UInt16) {
+        guard let current = CGEvent(source: nil)?.location else { return }
+        var target = current
+        switch keyCode {
+        case 123: target.x = ceil(current.x) - 1      // left
+        case 124: target.x = floor(current.x) + 1     // right
+        case 125: target.y = floor(current.y) + 1     // down — Quartz y grows downward
+        case 126: target.y = ceil(current.y) - 1      // up
+        default: return
+        }
+        CGWarpMouseCursorPosition(target)
+        updateMagnifierPanel()
+    }
+
+    /// Cursor position in screen-local points, top-left origin — what designers
+    /// measuring a layout expect to read off the magnifier.
+    private func magnifierCoordinateText(at viewPoint: NSPoint) -> String {
+        let x = Int(viewPoint.x)
+        let y = Int(bounds.height - viewPoint.y)
+        return "\(x), \(y)"
     }
 
     // MARK: - Editor Image Transforms
@@ -6171,8 +6446,7 @@ class OverlayView: NSView {
             if let result = sampleCanvasColor(at: viewToCanvas(point)) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(result.hex, forType: .string)
-                showOverlayError(String(format: L("Copied %@"), result.hex))
-                needsDisplay = true
+                ColorCopyToastController.show(color: result.color, text: result.hex)
             }
             return
         }
@@ -6392,6 +6666,9 @@ class OverlayView: NSView {
     override func mouseDragged(with event: NSEvent) {
         if isRecognizingText { return }
         let point = convert(event.locationInWindow, from: nil)
+        // Mid-drag is exactly when pixel precision matters, so the magnifier
+        // tracks drags too (selection edges, annotation endpoints).
+        updateMagnifierPanel()
         if let pending = pendingDoubleClickCopy {
             guard hypot(point.x - pending.point.x, point.y - pending.point.y) > 3 else { return }
             convertPendingDoubleClickToDrag(pending)
@@ -7678,8 +7955,7 @@ class OverlayView: NSView {
             if let result = sampleCanvasColor(at: viewToCanvas(point)) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(result.hex, forType: .string)
-                showOverlayError(String(format: L("Copied %@"), result.hex))
-                needsDisplay = true
+                ColorCopyToastController.show(color: result.color, text: result.hex)
             }
             return
         }
@@ -10656,6 +10932,11 @@ class OverlayView: NSView {
 
     // MARK: - Cleanup
 
+    deinit {
+        if let magnifierKeyMonitor { NSEvent.removeMonitor(magnifierKeyMonitor) }
+        if let magnifierFlagsMonitor { NSEvent.removeMonitor(magnifierFlagsMonitor) }
+    }
+
     /// Pre-set a selection (used by delay capture to restore the previous region)
     func snapshotEditorState() -> OverlayEditorState {
         return OverlayEditorState(
@@ -10986,6 +11267,11 @@ class OverlayView: NSView {
         loupeCursorPoint = .zero
         colorSamplerPoint = .zero
         colorSamplerBitmap = nil
+        magnifierShiftWasDown = false
+        magnifierOptionWasDown = false
+        magnifierCachedCGImage = nil
+        magnifierPanelView?.content = nil
+        Self.magnifierToggledOn = false
         overlayErrorTimer?.invalidate()
         overlayErrorTimer = nil
         overlayErrorMessage = nil
