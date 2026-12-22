@@ -1081,6 +1081,9 @@ class OverlayView: NSView {
     /// Shared only by the displays participating in one capture.
     final class PresetSession {
         var preset: PreSelectionPreset = .freeform
+        // As with Annotation, avoid the synthesized isolated deinitializer
+        // crashing in swift_task_deinitOnExecutor on macOS 15 during reset().
+        deinit {}
     }
     var presetSession = PresetSession()
 

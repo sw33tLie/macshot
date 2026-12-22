@@ -17,6 +17,9 @@ protocol TextEditingCanvas: AnyObject {
 /// Owns ALL text state: style, NSTextView lifecycle, formatting, commit, cancel.
 @MainActor
 class TextEditingController {
+    // Avoid the macOS 15 back-deployment crash in swift_task_deinitOnExecutor
+    // when releasing the owning overlay (see also OverlayView.PresetSession).
+    deinit {}
 
     // MARK: - Text style state
 

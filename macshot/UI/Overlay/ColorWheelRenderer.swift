@@ -3,6 +3,9 @@ import Cocoa
 /// Radial color wheel shown on right-click in drawing mode.
 /// Manages its own state — OverlayView calls show(), draw(), updateHover(), selectHovered(), dismiss().
 class ColorWheelRenderer {
+    // Avoid the macOS 15 back-deployment crash in swift_task_deinitOnExecutor
+    // when releasing the owning overlay (see also OverlayView.PresetSession).
+    deinit {}
 
     var isVisible: Bool = false
     var isSticky: Bool = false  // true when wheel stays open for click-to-pick (iPad/Sidecar)

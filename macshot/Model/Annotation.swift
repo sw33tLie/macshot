@@ -138,6 +138,10 @@ enum ArrowStyle: Int, CaseIterable {
 }
 
 class Annotation {
+    // Avoid the synthesized isolated deinitializer crashing on older Swift runtimes
+    // when discarding annotations (swiftlang/swift#88036, reproduced on macOS 15).
+    deinit {}
+
     let tool: AnnotationTool
     var startPoint: NSPoint
     var endPoint: NSPoint
@@ -1785,7 +1789,8 @@ class Annotation {
                 let disc = b * b - 4 * a * c
                 guard a > 0, disc >= 0 else { return innerBase }
                 let root = sqrt(disc)
-                let candidates = [(-b - root) / (2 * a), (-b + root) / (2 * a)]
+                let roots: [CGFloat] = [(-b - root) / (2 * a), (-b + root) / (2 * a)]
+                let candidates = roots
                     .filter { $0 >= 0 && $0 <= 1 }
                     .sorted()
                 guard let t = candidates.first else { return innerBase }
