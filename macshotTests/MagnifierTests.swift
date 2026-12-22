@@ -57,20 +57,6 @@ final class MagnifierColorFormatTests: XCTestCase {
     }
 }
 
-final class MagnifierColorTargetTests: XCTestCase {
-    func testOnlySolidCensorUsesPickedColor() {
-        XCTAssertTrue(OverlayView.magnifierAppliesPickedColor(to: .pixelate, censorMode: .solid))
-        XCTAssertFalse(OverlayView.magnifierAppliesPickedColor(to: .pixelate, censorMode: .pixelate))
-        XCTAssertFalse(OverlayView.magnifierAppliesPickedColor(to: .pixelate, censorMode: .blur))
-    }
-
-    func testColorDrawingToolsStillUsePickedColor() {
-        XCTAssertTrue(OverlayView.magnifierAppliesPickedColor(to: .pencil, censorMode: .pixelate))
-        XCTAssertTrue(OverlayView.magnifierAppliesPickedColor(to: .filledRectangle, censorMode: .blur))
-        XCTAssertFalse(OverlayView.magnifierAppliesPickedColor(to: .select, censorMode: .solid))
-    }
-}
-
 /// The magnifier panel has to stay fully on screen wherever the cursor goes —
 /// edge flipping and clamping are pure geometry, so pin them down.
 final class MagnifierPlacementTests: XCTestCase {

@@ -3891,29 +3891,6 @@ class OverlayView: NSView {
 
     // MARK: - Color picker magnifier
 
-    /// Tools whose annotations draw with `currentColor`; picking with the magnifier
-    /// while one is active applies the color to the tool (PixPin's annotate-pick flow).
-    private static let magnifierColorTools: Set<AnnotationTool> = [
-        .pencil, .marker, .line, .arrow, .rectangle, .filledRectangle, .ellipse,
-        .text, .number, .measure,
-    ]
-
-    /// The unified censor tool only uses the current color in Solid mode.
-    static func magnifierAppliesPickedColor(to tool: AnnotationTool, censorMode: CensorMode) -> Bool {
-        if tool == .pixelate { return censorMode == .solid }
-        return magnifierColorTools.contains(tool)
-    }
-
-    private var magnifierAppliesPickedColor: Bool {
-        let mode: CensorMode
-        if currentTool == .pixelate, let annotation = selectedAnnotation, annotation.tool == .pixelate {
-            mode = annotation.censorMode
-        } else {
-            mode = CensorMode(rawValue: UserDefaults.standard.integer(forKey: "censorMode")) ?? .pixelate
-        }
-        return Self.magnifierAppliesPickedColor(to: currentTool, censorMode: mode)
-    }
-
     /// Whether the magnifier panel should be on screen right now. Fully derived —
     /// draw/tracking read it fresh every time, so state changes (text editing,
     /// recording, mouse leaving) never leave a stale panel behind.
@@ -4057,9 +4034,9 @@ class OverlayView: NSView {
             || isResizingSelection || isDraggingAnnotation || isResizingAnnotation || isRotatingAnnotation
     }
 
-    /// Copy the color under the magnifier in the active format. With a color-using
-    /// drawing tool active the pick also becomes the tool color; in idle state the
-    /// copy finishes the capture (nothing is lost — no selection exists yet).
+    /// Copy the color under the magnifier in the active format without changing
+    /// any tool color. In idle state the copy finishes the capture (nothing is
+    /// lost — no selection exists yet).
     private func copyMagnifierColor() {
         guard let live = liveMouseViewPoint(),
               let image = compositedImage() ?? screenshotImage,
@@ -4068,13 +4045,6 @@ class OverlayView: NSView {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
 
-        if state == .selected, magnifierAppliesPickedColor {
-            currentColor = sample.color
-            currentColorOpacity = 1.0
-            OverlayView.lastUsedOpacity = 1.0
-            UserDefaults.standard.set(1.0, forKey: "lastUsedColorOpacity")
-        }
-
         // The confirmation floats in its own panel: in the copy-and-exit flow
         // the overlay is gone a beat later, and in every other state the toast
         // next to the cursor beats a banner at the far end of the screen.
@@ -4082,10 +4052,9 @@ class OverlayView: NSView {
         if state == .idle {
             overlayDelegate?.overlayViewDidCancel()
         } else if MagnifierMode.current == .optionToggle {
-            // Copying concludes the picking intent — in the tool-apply flow the
-            // user is about to draw, and everywhere else the panel is just noise
-            // once the color is out. Always-on mode is exempt: there is no
-            // picking session to end when the user asked for permanent display.
+            // Copying concludes the picking intent: once the color is out, the
+            // panel is just noise. Always-on mode is exempt: there is no picking
+            // session to end when the user asked for permanent display.
             Self.magnifierToggledOn = false
             updateMagnifierPanel()
         }
