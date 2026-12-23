@@ -33,6 +33,7 @@ final class LanguageManager {
         ("it", "Italiano"),
         ("ja", "日本語"),
         ("ko", "한국어"),
+        ("lt", "Lietuvių"),
         ("ms", "Bahasa Melayu"),
         ("nb", "Norsk bokmål"),
         ("nl", "Nederlands"),

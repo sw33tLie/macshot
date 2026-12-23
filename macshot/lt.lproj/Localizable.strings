@@ -1,0 +1,929 @@
+/* Lietuvių — macshot localization
+ *
+ * To add a new language:
+ * 1. Create a new folder: macshot/<lang-code>.lproj/
+ * 2. Copy this file into that folder
+ * 3. Translate all values (right side of = sign)
+ * 4. Add the language to LanguageManager.availableLanguages in Services/LanguageManager.swift
+ * 5. Add the language code to knownRegions in macshot.xcodeproj/project.pbxproj
+ * 6. Submit a pull request!
+ *
+ * Keys use the English text. Values should be the translation.
+ * Format strings use %@ for strings, %d for integers.
+ * Keep keyboard shortcuts (like ⌘C) untranslated.
+ * Keep brand names (macshot, Google Drive, imgbb, S3) untranslated.
+ */
+
+/* Menu Bar */
+"Capture Area" = "Fiksuoti sritį";
+"Capture Screen" = "Fiksuoti ekraną";
+"Capture OCR" = "Fiksuoti ir atpažinti tekstą (OCR)";
+"Capture OCR & QR" = "Fiksuoti OCR ir QR";
+"Quick Capture" = "Greitasis fiksavimas";
+"Scroll Capture" = "Slinkties fiksavimas";
+"Capture Delay" = "Fiksavimo delsa";
+"None" = "Nėra";
+"%d seconds" = "%d s";
+"Record Area" = "Įrašyti sritį";
+"Record Screen" = "Įrašyti ekraną";
+"Recent Captures" = "Naujausios ekrano kopijos";
+"Show History Panel" = "Rodyti istorijos skydelį";
+"Open Image..." = "Atidaryti paveikslėlį…";
+"Open from Clipboard" = "Atidaryti iš iškarpinės";
+"Pin from Clipboard" = "Prisegti iš iškarpinės";
+"Check for Updates..." = "Tikrinti, ar yra naujinimų…";
+"Quit macshot" = "Baigti „macshot“ darbą";
+"No recent captures" = "Naujausių ekrano kopijų nėra";
+"Clear History" = "Išvalyti istoriją";
+
+/* History Panel */
+"Copy" = "Kopijuoti";
+"Open in Editor" = "Atidaryti redaktoriuje";
+"Pin to Screen" = "Prisegti ekrane";
+"Quick Look" = "Greitoji peržiūra";
+"Delete" = "Ištrinti";
+"All" = "Visi";
+"Screenshots" = "Ekrano kopijos";
+"GIFs" = "GIF";
+"Click to copy · Drag to app" = "Spustelėkite, kad nukopijuotumėte · Vilkite į programą";
+"No captures yet" = "Ekrano kopijų dar nėra";
+
+/* Floating Thumbnail */
+"Close All" = "Uždaryti visus";
+"Save Recording" = "Išsaugoti įrašą";
+"Save" = "Išsaugoti";
+
+/* Editor Top Bar */
+"Zoom In" = "Priartinti";
+"Zoom Out" = "Atitolinti";
+"Fit Canvas" = "Pritaikyti prie drobės";
+"Crop" = "Apkarpyti";
+"Flip Horizontal" = "Apversti horizontaliai";
+"Flip Vertical" = "Apversti vertikaliai";
+"Add Capture" = "Pridėti ekrano kopiją";
+
+/* Toolbar - Tools */
+"Arrow" = "Rodyklė";
+"Line" = "Linija";
+"Rectangle" = "Stačiakampis";
+"Ellipse" = "Elipsė";
+"Pencil" = "Pieštukas";
+"Pencil (Draw)" = "Pieštukas (piešti)";
+"Marker" = "Ryškiklis";
+"Text" = "Tekstas";
+"Number" = "Skaičius";
+"Number / Counter" = "Skaičius / skaitiklis";
+"Stamp / Emoji" = "Spaudas / jaustukas";
+"Censor" = "Cenzūra";
+"Censor (Pixelate / Blur / Solid)" = "Cenzūra (pikseliavimas / suliejimas / vientisa spalva)";
+"Highlight" = "Išryškinti";
+"Highlight (Spotlight)" = "Išryškinti (prožektorius)";
+"Dim" = "Pritemdyti";
+"Measure" = "Matuoti";
+"Measure (px)" = "Matuoti (px)";
+"Magnify (Loupe)" = "Didinti (lupa)";
+"Color Sampler" = "Spalvos pipetė";
+"Color Picker" = "Spalvos parinkiklis";
+"Select & Edit" = "Žymėti ir redaguoti";
+"Color" = "Spalva";
+
+/* Toolbar - Actions */
+"Copy to Clipboard" = "Kopijuoti į iškarpinę";
+"Save to File" = "Išsaugoti į failą";
+"Save to" = "Išsaugoti į";
+"Open in Editor Window" = "Atidaryti redaktoriaus lange";
+"Pin on Screen" = "Prisegti ekrane";
+"Pin" = "Prisegti";
+"Pin (floating window)" = "Prisegti (slankusis langas)";
+"OCR" = "OCR";
+"OCR Text" = "Atpažinti tekstą (OCR)";
+"OCR (extract text)" = "OCR (išskirti tekstą)";
+"OCR & QR" = "OCR ir QR";
+"Run OCR & QR" = "Atpažinti OCR ir QR";
+"Upload" = "Įkelti";
+"Share" = "Bendrinti";
+"Undo" = "Atšaukti";
+"Redo" = "Grąžinti";
+"Close" = "Uždaryti";
+"Remove Background" = "Pašalinti foną";
+"Beautify" = "Pagražinti";
+"Adjust" = "Koreguoti";
+"Adjust (Image Effects)" = "Koreguoti (vaizdo efektai)";
+"Invert Colors" = "Invertuoti spalvas";
+"Record" = "Įrašyti";
+"Record screen" = "Įrašyti ekraną";
+"Translate" = "Versti";
+"Auto-Redact sensitive data" = "Automatiškai užtušuoti jautrius duomenis";
+"Move Selection" = "Perkelti žymėjimo sritį";
+
+/* Toolbar - Recording */
+"Start Recording" = "Pradėti įrašymą";
+"Cancel Recording" = "Atšaukti įrašymą";
+"Highlight Mouse Clicks" = "Išryškinti pelės paspaudimus";
+"Record System Audio" = "Įrašyti sistemos garsą";
+"Record Microphone" = "Įrašyti mikrofoną";
+"Webcam Overlay" = "Internetinės kameros perdanga";
+"Camera Access Required" = "Reikalinga prieiga prie kameros";
+"macshot needs camera permission for the webcam overlay. Open System Settings to grant access." = "Norint rodyti internetinės kameros perdangą, „macshot“ reikia leidimo naudoti kamerą. Atidarykite „Sistemos nustatymus“, kad suteiktumėte prieigą.";
+"Recording Settings" = "Įrašymo nustatymai";
+"Webcam" = "Internetinė kamera";
+"Bottom Right" = "Apačioje dešinėje";
+"Bottom Left" = "Apačioje kairėje";
+"Top Right" = "Viršuje dešinėje";
+"Top Left" = "Viršuje kairėje";
+"Small" = "Mažas";
+"Large" = "Didelis";
+"Webcam Size Small" = "Mažas";
+"Webcam Size Medium" = "Vidutinis";
+"Webcam Size Large" = "Didelis";
+"Webcam Size Extra Large" = "Labai didelis";
+"Circle" = "Apskritimas";
+"Rounded Rectangle" = "Stačiakampis užapvalintais kampais";
+"Cam pos:" = "Kameros vieta:";
+"Cam size:" = "Kameros dydis:";
+"Cam shape:" = "Kameros forma:";
+
+/* Tool Options */
+"Size" = "Dydis";
+"Stroke" = "Kontūro storis";
+"Zoom" = "Priartinimas";
+"Radius" = "Spindulys";
+"Start:" = "Pradžia:";
+"Draw:" = "Piešti:";
+"Auto:" = "Automatiškai:";
+"Fill" = "Užpildas";
+"Outline" = "Kontūras";
+"More Emojis" = "Daugiau jaustukų";
+"Load Image" = "Įkelti paveikslėlį";
+"Gradient Style" = "Gradiento stilius";
+"On" = "Įjungta";
+"Text Only" = "Tik tekstas";
+"All Text" = "Visas tekstas";
+"PII" = "Asmens duomenys";
+"Faces" = "Veidai";
+"People" = "Žmonės";
+"Confirm before upload" = "Patvirtinti prieš įkeliant";
+"Flip" = "Apversti";
+"Smooth" = "Tolygus";
+"Refined" = "Tikslus";
+"Smart" = "Išmanusis";
+"Smart snaps the highlighter to lines of text. Hold Shift for a straight line." = "Išmanusis režimas prikabina ryškiklį prie teksto eilučių. Laikykite Shift, kad nubrėžtumėte tiesią liniją.";
+"Padding" = "Paraštės";
+"Shadow" = "Šešėlis";
+"Right-click to add points" = "Spustelėkite dešiniuoju mygtuku, kad pridėtumėte taškų";
+"Hold 1 auto-vertical  ·  Hold 2 auto-horizontal" = "Laikykite 1 – automatiškai vertikaliai  ·  Laikykite 2 – automatiškai horizontaliai";
+
+/* Overlay / Canvas */
+"Click a window  ·  Drag for custom area  ·  F for full screen" = "Spustelėkite langą  ·  Vilkite pasirinktai sričiai  ·  F – visam ekranui";
+"Click an element  ·  Drag for custom area  ·  F for full screen" = "Spustelėkite elementą  ·  Vilkite pasirinktai sričiai  ·  F – visam ekranui";
+"Drag to select  ·  Click for full screen" = "Vilkite, kad pažymėtumėte  ·  Spustelėkite visam ekranui";
+"Release to annotate and edit" = "Atleiskite, kad žymėtumėte ir redaguotumėte";
+"Release to finish" = "Atleiskite, kad užbaigtumėte";
+"Space to move. Release to annotate and edit" = "Tarpo klavišas – perkelti. Atleiskite, kad žymėtumėte ir redaguotumėte";
+"Space to move. Release to finish" = "Tarpo klavišas – perkelti. Atleiskite, kad užbaigtumėte";
+"Window snap: " = "Prikibimas prie langų: ";
+"Snap mode: " = "Prikibimo režimas: ";
+"ON" = "ĮJUNGTA";
+"OFF" = "IŠJUNGTA";
+"WINDOW" = "LANGAS";
+"ELEMENT" = "ELEMENTAS";
+"  (Tab to toggle)" = "  (Tab – įjungti / išjungti)";
+"  (Tab to switch)" = "  (Tab – perjungti)";
+"Right-click to copy" = "Spustelėkite dešiniuoju mygtuku, kad nukopijuotumėte";
+"Copied %@" = "Nukopijuota: %@";
+"Set color %@" = "Nustatyta spalva: %@";
+"Draw something first to use the move tool." = "Norėdami naudoti perkėlimo įrankį, pirmiausia ką nors nupieškite.";
+"Drag to reposition" = "Vilkite, kad pakeistumėte vietą";
+
+/* Overlay - Popovers */
+"Format:" = "Formatas:";
+"FPS:" = "Kadrų dažnis (fps):";
+"When done:" = "Baigus:";
+"Open editor" = "Atidaryti redaktorių";
+"Show in Finder" = "Rodyti „Finder“";
+"Copy to clipboard" = "Kopijuoti į iškarpinę";
+
+/* Preferences - General */
+"macshot Preferences" = "„macshot“ nustatymai";
+"General" = "Bendrieji";
+"Tools" = "Įrankiai";
+"Recording" = "Įrašymas";
+"About" = "Apie";
+"Shortcuts" = "Spartieji klavišai";
+"Uploads" = "Įkėlimai";
+"Language" = "Kalba";
+"Language:" = "Kalba:";
+"Restart the app to fully apply the new language." = "Paleiskite programą iš naujo, kad naujoji kalba įsigaliotų visiškai.";
+"Capture" = "Fiksavimas";
+"Play sound on capture" = "Leisti garsą fiksuojant";
+"Remember last selected tool" = "Prisiminti paskutinį pasirinktą įrankį";
+"Start captures in move mode" = "Pradėti fiksavimą perkėlimo režimu";
+"Show floating thumbnail after capture" = "Rodyti slankiąją miniatiūrą po fiksavimo";
+"Launch at login" = "Paleisti prisijungus";
+"Show snap alignment guides" = "Rodyti prikibimo lygiavimo gaires";
+"Snap selection edges to image boundaries" = "Prikabinti žymėjimo srities kraštus prie vaizdo ribų";
+"Enhance browser and Electron element snapping" = "Patobulinti naršyklių ir „Electron“ programų elementų prikibimą";
+"Builds the target app's accessibility tree in Element mode. Disable this if a browser or Electron app becomes slow or has input issues." = "Elementų režime sukuria tikslinės programos prieinamumo medį. Išjunkite, jei naršyklė arba „Electron“ programa sulėtėja ar kyla įvesties problemų.";
+"Capture mouse cursor in screenshot" = "Įtraukti pelės žymeklį į ekrano kopiją";
+"Show capture overlay only on the display under the pointer" = "Rodyti fiksavimo perdangą tik ekrane po žymekliu";
+"Double-click selection to copy" = "Dukart spustelėti žymėjimo sritį, kad nukopijuotumėte";
+"Hide capture instructions" = "Slėpti fiksavimo instrukcijas";
+"Disable shadow outside selection" = "Išjungti šešėlį už žymėjimo srities ribų";
+"Use window title in saved filename" = "Naudoti lango pavadinimą išsaugomo failo varde";
+"Hide menu bar icon" = "Slėpti meniu juostos piktogramą";
+"Hotkeys still work. To show the icon again, re-launch macshot." = "Spartieji klavišai toliau veikia. Norėdami vėl rodyti piktogramą, paleiskite „macshot“ iš naujo.";
+"Check for updates automatically" = "Automatiškai tikrinti, ar yra naujinimų";
+"Check for beta updates" = "Tikrinti, ar yra beta naujinimų";
+"Thumbnail" = "Miniatiūra";
+"  Dismiss after:" = "  Uždaryti po:";
+"seconds before auto-dismiss (0 = never)" = "s iki automatinio uždarymo (0 = niekada)";
+"  Multiple previews:" = "  Kelios peržiūros:";
+"  Position:" = "  Vieta:";
+"Stack (keep all)" = "Krauti į krūvą (išlaikyti visas)";
+"Replace (show only latest)" = "Pakeisti (rodyti tik naujausią)";
+"Menu Bar Order" = "Meniu juostos tvarka";
+"Choose the order of capture actions in the macshot menu bar menu." = "Pasirinkite fiksavimo veiksmų tvarką „macshot“ meniu juostos meniu.";
+"Move up" = "Perkelti aukštyn";
+"Move down" = "Perkelti žemyn";
+"Output" = "Išvestis";
+"Image format:" = "Vaizdo formatas:";
+"Also copy to the clipboard in this format" = "Taip pat kopijuoti į iškarpinę šiuo formatu";
+"PNG is always included so every app can paste" = "PNG visada įtraukiamas, kad būtų galima įklijuoti visose programose";
+"Quality:" = "Kokybė:";
+"%d%%" = "%d %%";
+"Save at standard resolution (1x)" = "Išsaugoti standartine raiška (1x)";
+"Halves dimensions on Retina displays, ~4x smaller files" = "Sumažina matmenis perpus „Retina“ ekranuose (~4 kartus mažesni failai)";
+"Embed sRGB color profile" = "Įterpti sRGB spalvų profilį";
+"Ensures consistent colors across different displays" = "Užtikrina vienodas spalvas skirtinguose ekranuose";
+"Enable macshot:// URL scheme" = "Įjungti macshot:// URL schemą";
+"Screenshot History" = "Ekrano kopijų istorija";
+"History size:" = "Istorijos dydis:";
+"screenshots kept on disk (0 = off)" = "ekrano kop. saugoma diske (0 = išjungta)";
+"Order history by last edit" = "Rikiuoti istoriją pagal paskutinį redagavimą";
+"Edited screenshots move to the top. Off keeps them in capture order." = "Redaguotos ekrano kopijos perkeliamos į viršų. Išjungus išlaikoma fiksavimo tvarka.";
+"Save Directory" = "Išsaugojimo aplankas";
+"Save folder:" = "Išsaugojimo aplankas:";
+"Browse…" = "Naršyti…";
+"Appearance" = "Išvaizda";
+"Freeform" = "Laisva forma";
+"Custom · %@" = "Pasirinktinė · %@";
+"Space" = "Tarpas";
+"Aspect ratio & resolution presets" = "Kraštinių santykio ir raiškos šablonai";
+"Aspect ratio" = "Kraštinių santykis";
+"Resolution" = "Raiška";
+"Keep ratio for next captures" = "Išlaikyti santykį kitiems fiksavimams";
+"Units" = "Vienetai";
+"Default" = "Numatytasis";
+"Custom symbol" = "Pasirinktinis simbolis";
+"Menu bar icon:" = "Meniu juostos piktograma:";
+"Enter any SF Symbol name (e.g. camera.fill) or pick a preset. Browse names in Apple's SF Symbols app. Invalid names fall back to the default icon." = "Įveskite bet kurį „SF Symbol“ pavadinimą (pvz., camera.fill) arba pasirinkite šabloną. Pavadinimus galite peržiūrėti „Apple“ programoje „SF Symbols“. Jei pavadinimas neteisingas, bus naudojama numatytoji piktograma.";
+"Hold Space to move. Release to annotate and edit" = "Laikykite tarpo klavišą, kad perkeltumėte. Atleiskite, kad žymėtumėte ir redaguotumėte";
+"Hold Space to move. Release to finish" = "Laikykite tarpo klavišą, kad perkeltumėte. Atleiskite, kad užbaigtumėte";
+"Rotate Left" = "Pasukti kairėn";
+"Rotate Right" = "Pasukti dešinėn";
+"Open With" = "Atidaryti naudojant";
+"No Apps Available" = "Nėra galimų programų";
+"No Share Services" = "Nėra bendrinimo paslaugų";
+"Accent color:" = "Akcento spalva:";
+"Icon color:" = "Piktogramos spalva:";
+"Background color:" = "Fono spalva:";
+"Reset" = "Atkurti";
+"OCR Capture:" = "OCR fiksavimas:";
+"OCR & QR Capture:" = "OCR ir QR fiksavimas:";
+"Show window + copy to clipboard" = "Rodyti langą ir kopijuoti į iškarpinę";
+"Show window only" = "Rodyti tik langą";
+"Copy to clipboard only" = "Tik kopijuoti į iškarpinę";
+"Enter / Quick Capture:" = "Enter / greitasis fiksavimas:";
+"Save action:" = "Išsaugojimo veiksmas:";
+"Save to default folder" = "Išsaugoti numatytajame aplanke";
+"Ask where to save" = "Klausti, kur išsaugoti";
+"Save to file" = "Išsaugoti į failą";
+"Save + copy to clipboard" = "Išsaugoti ir kopijuoti į iškarpinę";
+"OCR Action" = "OCR veiksmas";
+
+/* Preferences - Shortcuts */
+"Keyboard Shortcuts" = "Spartieji klavišai";
+"Hotkeys" = "Visuotiniai spartieji klavišai";
+"Clear shortcut" = "Išvalyti spartųjį klavišą";
+"Press keys..." = "Spauskite klavišus…";
+"Waiting..." = "Laukiama…";
+
+/* Preferences - Tools */
+"Annotation Tools" = "Žymėjimo įrankiai";
+"Hidden tools are removed from the bottom toolbar." = "Paslėpti įrankiai pašalinami iš apatinės įrankių juostos.";
+"Capture Actions" = "Fiksavimo veiksmai";
+"Bottom Toolbar Actions" = "Apatinės įrankių juostos veiksmai";
+"Hidden actions are removed from the bottom toolbar." = "Paslėpti veiksmai pašalinami iš apatinės įrankių juostos.";
+"Editor Actions" = "Redaktoriaus veiksmai";
+"Right Toolbar Actions" = "Dešiniosios įrankių juostos veiksmai";
+"Hidden actions are removed from the right toolbar." = "Paslėpti veiksmai pašalinami iš dešiniosios įrankių juostos.";
+
+/* Preferences - Recording */
+"Frame rate:" = "Kadrų dažnis:";
+"After recording:" = "Po įrašymo:";
+"Save recording to:" = "Įrašą išsaugoti į:";
+"Clear" = "Išvalyti";
+"Max height:" = "Maks. aukštis:";
+"px (0 = unlimited)" = "px (0 = neribota)";
+"Behavior" = "Elgsena";
+"Auto-scroll (sends synthetic scroll events)" = "Automatinis slinkimas (siunčia sintetinius slinkties įvykius)";
+"Detect fixed/sticky headers" = "Aptikti fiksuotas / prikibusias antraštes";
+"Scroll speed:" = "Slinkties greitis:";
+"Slow" = "Lėtas";
+"Medium" = "Vidutinis";
+"Fast" = "Greitas";
+"Very fast" = "Labai greitas";
+"5 fps" = "5 fps";
+"10 fps" = "10 fps";
+"15 fps" = "15 fps";
+"24 fps" = "24 fps";
+"30 fps" = "30 fps";
+"60 fps" = "60 fps";
+"120 fps" = "120 fps";
+"MP4 (H.264)" = "MP4 (H.264)";
+"GIF" = "GIF";
+
+/* Preferences - Upload */
+"Upload Service" = "Įkėlimo paslauga";
+"Upload Provider" = "Įkėlimo teikėjas";
+"Provider:" = "Teikėjas:";
+"Google Drive" = "Google Drive";
+"Google Drive (images + videos)" = "Google Drive (paveikslėliai ir vaizdo įrašai)";
+"imgbb (images only)" = "imgbb (tik paveikslėliai)";
+"S3-Compatible (images + videos)" = "Su S3 suderinama saugykla (paveikslėliai ir vaizdo įrašai)";
+"S3-Compatible Storage" = "Su S3 suderinama saugykla";
+"Sign In with Google" = "Prisijungti per „Google“";
+"Sign Out" = "Atsijungti";
+"Signed in" = "Prisijungta";
+"Not signed in" = "Neprisijungta";
+"Folder:" = "Aplankas:";
+"Account:" = "Paskyra:";
+"Test Connection" = "Patikrinti ryšį";
+"Fill in endpoint, bucket, and credentials first" = "Pirmiausia įveskite galinį tašką, talpyklą ir prisijungimo duomenis";
+"Testing..." = "Tikrinama…";
+"Connection successful!" = "Ryšys sėkmingas!";
+"Leave empty to use default" = "Palikite tuščią, kad būtų naudojama numatytoji reikšmė";
+"Endpoint:" = "Galinis taškas:";
+"Region:" = "Regionas:";
+"Bucket:" = "Talpykla:";
+"Access Key:" = "Prieigos raktas:";
+"Secret Key:" = "Slaptasis raktas:";
+"Public URL:" = "Viešasis URL:";
+"Path Prefix:" = "Kelio priešdėlis:";
+"Make uploads publicly readable" = "Padaryti įkėlimus viešai matomus";
+"API key:" = "API raktas:";
+"Upload History" = "Įkėlimų istorija";
+"No uploads yet." = "Įkėlimų dar nėra.";
+"Base URL for public access. If empty, the S3 endpoint URL is used (may not be publicly accessible)." = "Bazinis viešosios prieigos URL. Jei paliksite tuščią, bus naudojamas S3 galinio taško URL (gali būti neprieinamas viešai).";
+"Sends the public-read ACL so uploaded files are viewable by anyone with the link. Needed for AWS S3, DigitalOcean Spaces, MinIO and Backblaze B2, which store objects privately by default. Leave off for Cloudflare R2, which has no ACLs and rejects the header." = "Siunčia public-read ACL, kad įkeltus failus galėtų peržiūrėti visi, turintys nuorodą. Reikalinga „AWS S3“, „DigitalOcean Spaces“, „MinIO“ ir „Backblaze B2“, kur objektai pagal numatytuosius nustatymus saugomi privačiai. Išjunkite naudodami „Cloudflare R2“, kuris nepalaiko ACL ir atmeta šią antraštę.";
+"A shared key is included. Get your own free key at imgbb.com/api if you hit rate limits. Images only (no video support)." = "Bendrinamas raktas jau įtrauktas. Jei pasieksite užklausų limitą, gaukite savo nemokamą raktą adresu imgbb.com/api. Tik paveikslėliai (vaizdo įrašai nepalaikomi).";
+"Works with AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces, Backblaze B2, and other S3-compatible services. Supports images and videos." = "Veikia su „AWS S3“, „Cloudflare R2“, „MinIO“, „DigitalOcean Spaces“, „Backblaze B2“ ir kitomis su S3 suderinamomis paslaugomis. Palaiko paveikslėlius ir vaizdo įrašus.";
+"Configure S3 in Preferences" = "Sukonfigūruokite S3 nustatymuose";
+"Sign in to Google Drive in Preferences" = "Prisijunkite prie „Google Drive“ nustatymuose";
+"Video upload requires Google Drive or S3" = "Norint įkelti vaizdo įrašus, reikalingas „Google Drive“ arba S3";
+
+/* Preferences - About */
+"macshot" = "macshot";
+"Version %@ (%@)" = "Versija %@ (%@)";
+"Made by" = "Sukūrė";
+"Licensed under the GPLv3" = "Licencijuota pagal GPLv3";
+"A free, open-source screenshot & screen recording tool for macOS.\nFully native, built with Swift and AppKit." = "Nemokamas atvirojo kodo ekrano kopijų ir ekrano įrašymo įrankis, skirtas „macOS“.\nVisiškai pritaikytas sistemai, sukurtas naudojant „Swift“ ir „AppKit“.";
+
+/* Alerts */
+"No Image on Clipboard" = "Iškarpinėje nėra paveikslėlio";
+"Copy an image to the clipboard first, then try again." = "Pirmiausia nukopijuokite paveikslėlį į iškarpinę, tada bandykite dar kartą.";
+"No Image or Text on Clipboard" = "Iškarpinėje nėra paveikslėlio ar teksto";
+"Copy an image or text to the clipboard first, then try again." = "Pirmiausia nukopijuokite paveikslėlį arba tekstą į iškarpinę, tada bandykite dar kartą.";
+"OK" = "Gerai";
+"Accessibility Access Required" = "Reikalinga prieinamumo prieiga";
+"macshot needs Accessibility permission to auto-scroll other apps. Please grant access in System Settings, then try again." = "Norint automatiškai slinkti kitas programas, „macshot“ reikia prieinamumo leidimo. Suteikite prieigą „Sistemos nustatymuose“ ir bandykite dar kartą.";
+"macshot needs Accessibility permission for scroll capture. Please grant access in System Settings, then try again." = "Slinkties fiksavimui „macshot“ reikia prieinamumo leidimo. Suteikite prieigą „Sistemos nustatymuose“ ir bandykite dar kartą.";
+"Open Settings" = "Atidaryti nustatymus";
+"Cancel" = "Atšaukti";
+"Microphone Access Required" = "Reikalinga prieiga prie mikrofono";
+"macshot needs microphone permission to record voice audio. Open System Settings to grant access." = "Norint įrašyti balsą, „macshot“ reikia mikrofono leidimo. Atidarykite „Sistemos nustatymus“, kad suteiktumėte prieigą.";
+"Upload to Google Drive?" = "Įkelti į „Google Drive“?";
+"Upload to S3?" = "Įkelti į S3?";
+"Upload to imgbb.com?" = "Įkelti į imgbb.com?";
+"Your screenshot will be uploaded." = "Jūsų ekrano kopija bus įkelta.";
+
+/* Permission Onboarding */
+"Welcome to macshot" = "Sveiki atvykę į „macshot“";
+"Welcome back to macshot" = "Sveiki sugrįžę į „macshot“";
+"Turn Screen Recording back on" = "Vėl įjunkite ekrano įrašymą";
+"After some updates, macOS asks you to allow macshot again. Your settings and captures are safe. If macshot is already in the list, select it, click the minus button (−) to remove it, then click the plus button (+) and add macshot again." = "Po kai kurių naujinimų „macOS“ paprašo vėl suteikti leidimą programai „macshot“. Jūsų nustatymai ir ekrano kopijos yra saugūs. Jei „macshot“ jau yra sąraše, pasirinkite ją, spustelėkite minuso mygtuką (−), kad pašalintumėte, tada spustelėkite pliuso mygtuką (+) ir vėl pridėkite „macshot“.";
+"macshot needs one permission" = "„macshot“ reikia vieno leidimo";
+"Screen Recording not yet granted" = "Ekrano įrašymo leidimas dar nesuteiktas";
+"Screen Recording granted!" = "Ekrano įrašymo leidimas suteiktas!";
+"Enable macshot, then try taking a screenshot" = "Įjunkite „macshot“, tada pabandykite padaryti ekrano kopiją";
+"Open Screen Recording Settings" = "Atidaryti „Ekrano įrašymo“ nustatymus";
+"Still not working? Run this command in Terminal, then restart macshot." = "Vis tiek neveikia? Paleiskite šią komandą „Terminale“, tada paleiskite „macshot“ iš naujo.";
+"Copy Command" = "Kopijuoti komandą";
+"Restart macshot" = "Paleisti „macshot“ iš naujo";
+"Continue" = "Tęsti";
+
+/* OCR Window */
+"Text Recognition" = "Teksto atpažinimas";
+"Text & QR Recognition" = "Teksto ir QR atpažinimas";
+"Translate to:" = "Versti į:";
+"%d chars · %d words" = "%d simb. · %d žodž.";
+"Copy  ⌘↩" = "Kopijuoti  ⌘↩";
+"AI Search" = "DI paieška";
+"Show Original" = "Rodyti originalą";
+"Translation Failed" = "Vertimas nepavyko";
+"Translation" = "Vertimas";
+"(No text detected in the selected area)" = "(Pažymėtoje srityje teksto neaptikta)";
+"QR Code" = "QR kodas";
+"QR Codes" = "QR kodai";
+"Open Link" = "Atidaryti nuorodą";
+
+/* Upload Toast */
+"URL copied to the clipboard" = "URL nukopijuotas į iškarpinę";
+"Uploading... %d%%" = "Įkeliama… %d %%";
+"Upload failed: %@" = "Įkelti nepavyko: %@";
+"Uploaded! Link copied." = "Įkelta! Nuoroda nukopijuota.";
+"Uploading to %@... %d%%" = "Įkeliama į %@… %d %%";
+"Open" = "Atidaryti";
+
+/* Recording Toast */
+"Recording saved" = "Įrašas išsaugotas";
+"%@ • Recording saved" = "%@ • Įrašas išsaugotas";
+"Copy Path" = "Kopijuoti kelią";
+"Path copied!" = "Kelias nukopijuotas!";
+
+/* Video Editor */
+"macshot Video Editor" = "„macshot“ vaizdo įrašų redaktorius";
+"%@ selected" = "Pasirinkta: %@";
+"Exporting..." = "Eksportuojama…";
+"Export failed" = "Eksportuoti nepavyko";
+"Saved to %@" = "Išsaugota: %@";
+"Save failed" = "Išsaugoti nepavyko";
+
+/* Barcode Detector */
+/* "Open" and "Copy" are shared with other sections */
+
+/* Save Panel */
+"Save As..." = "Išsaugoti kaip…";
+"Choose a folder" = "Pasirinkite aplanką";
+"Save All to Folder…" = "Išsaugoti viską į aplanką…";
+
+/* Scroll Capture HUD */
+"Auto Scroll" = "Automatinė slinktis";
+"Stop" = "Sustabdyti";
+"Scrolling..." = "Slenkama…";
+
+/* Effects Picker (Adjust popover) */
+"Presets" = "Šablonai";
+"Adjustments" = "Koregavimas";
+"Brightness" = "Ryškumas";
+"Contrast" = "Kontrastas";
+"Saturation" = "Sodrumas";
+"Sharpness" = "Aštrumas";
+
+/* Time Ago */
+"just now" = "ką tik";
+"%ds ago" = "prieš %d s";
+"%dm ago" = "prieš %d min.";
+"%dh ago" = "prieš %d val.";
+
+/* Hotkey Labels */
+"History" = "Istorija";
+"Capture Last Area" = "Fiksuoti paskutinę sritį";
+
+/* Preferences - Shortcuts note */
+"Click \"Record\" and press a key combination with at least one modifier (⌘, ⌥, ⌃, ⇧) to set a shortcut." = "Spustelėkite „Įrašyti“ ir paspauskite klavišų kombinaciją su bent vienu modifikavimo klavišu (⌘, ⌥, ⌃, ⇧), kad nustatytumėte spartųjį klavišą.";
+
+/* Recording — GIF Processing */
+"Processing GIF…" = "Apdorojamas GIF…";
+
+/* Recording — Input Monitoring Permission */
+"Input Monitoring Required" = "Reikalingas įvesties stebėjimas";
+"macshot needs Input Monitoring permission to highlight mouse clicks or show keystrokes during recording. Please grant access in System Settings, then try again." = "Norint išryškinti pelės paspaudimus ar rodyti klavišų paspaudimus įrašymo metu, „macshot“ reikia įvesties stebėjimo leidimo. Suteikite prieigą „Sistemos nustatymuose“ ir bandykite dar kartą.";
+"macshot needs Accessibility permission to snap to individual interface elements. Please grant access in System Settings, then try again." = "Norint prikibti prie atskirų sąsajos elementų, „macshot“ reikia prieinamumo leidimo. Suteikite prieigą „Sistemos nustatymuose“ ir bandykite dar kartą.";
+
+/* Recording — Keystroke Overlay */
+"Show Keystrokes" = "Rodyti klavišų paspaudimus";
+"Shortcuts Only" = "Tik spartieji klavišai";
+"All Keystrokes" = "Visi klavišų paspaudimai";
+
+/* Recording — Settings Popover */
+"Delay:" = "Delsa:";
+
+/* Video Editor */
+"Copied to clipboard!" = "Nukopijuota į iškarpinę!";
+
+/* Recently added strings */
+"Settings..." = "Nustatymai…";
+"macshot Settings" = "„macshot“ nustatymai";
+"Also open in Editor" = "Taip pat atidaryti redaktoriuje";
+"Open in Editor right after selection" = "Atidaryti redaktoriuje iškart po pažymėjimo";
+"Close editor after copying" = "Uždaryti redaktorių nukopijavus";
+"Hide controls" = "Slėpti valdiklius";
+"Hide recording controls" = "Slėpti įrašymo valdiklius";
+"Stop recording from the menu bar icon instead." = "Vietoj to įrašymą sustabdykite per meniu juostos piktogramą.";
+"Pixelate" = "Pikseliuoti";
+"Blur" = "Sulieti";
+"Solid" = "Vientisa spalva";
+"Erase" = "Ištrinti";
+"Done" = "Atlikta";
+"Do nothing" = "Nieko nedaryti";
+"Overlay / Editor Shortcuts" = "Perdangos ir redaktoriaus spartieji klavišai";
+"Show shortcuts in tooltips" = "Rodyti sparčiuosius klavišus patarimuose";
+"Set" = "Nustatyti";
+"Press..." = "Spauskite…";
+"Reset to default" = "Atkurti numatytąjį";
+"Press a single key to assign it as the shortcut for that tool. These work when the overlay or editor is active." = "Paspauskite vieną klavišą, kad priskirtumėte jį šiam įrankiui. Šie spartieji klavišai veikia, kai aktyvi perdanga arba redaktorius.";
+"Keep Separate" = "Palikti atskirus";
+"Merge Audio" = "Sujungti garsą";
+"Audio Tracks" = "Garso takeliai";
+"Adjust volume for each audio track:" = "Sureguliuokite kiekvieno garso takelio garsumą:";
+"Microphone:" = "Mikrofonas:";
+"System audio:" = "Sistemos garsas:";
+"Loupe" = "Lupa";
+"Stamp" = "Spaudas";
+"Unlimited" = "Neribota";
+
+/* Save dialog + misc */
+"Save changes?" = "Išsaugoti pakeitimus?";
+"Your annotations will be lost if you close without saving." = "Jei uždarysite neišsaugoję, jūsų žymėjimai bus prarasti.";
+"Save & Close" = "Išsaugoti ir uždaryti";
+"Discard" = "Atmesti";
+"Stop Recording" = "Sustabdyti įrašymą";
+"Pause" = "Pristabdyti";
+"Resume" = "Tęsti";
+"Engine:" = "Variklis:";
+"Google Translate" = "Google Translate";
+"Apple (on-device)" = "Apple (įrenginyje)";
+"Apple translation is faster and works offline. Google Translate supports more languages." = "„Apple“ vertimas yra greitesnis ir veikia neprisijungus. „Google Translate“ palaiko daugiau kalbų.";
+"Download language packs in System Settings…" = "Atsisiųsti kalbų paketus „Sistemos nustatymuose“…";
+"Configure S3 in Settings" = "Sukonfigūruokite S3 nustatymuose";
+"Sign in to Google Drive in Settings" = "Prisijunkite prie „Google Drive“ nustatymuose";
+"Position:" = "Vieta:";
+"Size:" = "Dydis:";
+"Shape:" = "Forma:";
+"Same as screenshots" = "Kaip ekrano kopijų";
+"  Preview size:" = "  Peržiūros dydis:";
+"Fit image in preview (letterbox)" = "Talpinti vaizdą peržiūroje (su juostomis)";
+"(0 = off)" = "(0 = išjungta)";
+"Clear All" = "Išvalyti viską";
+"Clear History?" = "Išvalyti istoriją?";
+"This will permanently delete all screenshots from history." = "Visos ekrano kopijos bus negrįžtamai ištrintos iš istorijos.";
+"Click \"Set\" and press a key combination with at least one modifier (⌘, ⌥, ⌃, ⇧) to set a shortcut." = "Spustelėkite „Nustatyti“ ir paspauskite klavišų kombinaciją su bent vienu modifikavimo klavišu (⌘, ⌥, ⌃, ⇧), kad nustatytumėte spartųjį klavišą.";
+"Files are uploaded to this folder in your Google Drive. Leave empty to use \"macshot\". macshot can only use folders it created itself, so a folder you made in Drive with the same name won't be reused. A new one is created instead. Everything stays private and nothing is shared publicly." = "Failai įkeliami į šį aplanką jūsų „Google Drive“. Palikite tuščią, kad būtų naudojamas „macshot“. „macshot“ gali naudoti tik pačios sukurtus aplankus, todėl jūsų „Drive“ sukurtas aplankas tokiu pačiu pavadinimu nebus pakartotinai naudojamas – vietoj jo bus sukurtas naujas. Viskas lieka privatu ir niekas nebendrinama viešai.";
+
+"Pressure" = "Spaudimas";
+
+/* Added for v4.1.0-beta.3 — video editor, effects, open-video, shortcuts help */
+"Open Video..." = "Atidaryti vaizdo įrašą…";
+"Choose a video to open in macshot editor" = "Pasirinkite vaizdo įrašą, kurį norite atidaryti „macshot“ redaktoriuje";
+"Click to add effects" = "Spustelėkite, kad pridėtumėte efektų";
+"Add Zoom" = "Pridėti priartinimą";
+"Add Censor" = "Pridėti cenzūrą";
+"Add Cut" = "Pridėti iškirpimą";
+"Add Speed" = "Pridėti greitį";
+"Add Freeze" = "Pridėti sustabdytą kadrą";
+"Add Text" = "Pridėti tekstą";
+"Delete Zoom" = "Ištrinti priartinimą";
+"Delete Censor" = "Ištrinti cenzūrą";
+"Delete Cut" = "Ištrinti iškirpimą";
+"Delete Speed" = "Ištrinti greitį";
+"Delete Freeze" = "Ištrinti sustabdytą kadrą";
+"Delete Text" = "Ištrinti tekstą";
+"Edit Text…" = "Redaguoti tekstą…";
+"Huge" = "Milžiniškas";
+"Bold" = "Paryškintasis";
+"Italic" = "Pasvirasis";
+"Alignment" = "Lygiuotė";
+"Left" = "Kairėje";
+"Center" = "Centre";
+"Right" = "Dešinėje";
+"Text Color" = "Teksto spalva";
+"Background Color" = "Fono spalva";
+"Rounded" = "Suapvalintas";
+"Custom…" = "Pasirinktinė…";
+"Transparent" = "Skaidri";
+"Black" = "Juoda";
+"White" = "Balta";
+"Yellow" = "Geltona";
+"Red" = "Raudona";
+"Green" = "Žalia";
+"Blue" = "Mėlyna";
+"Untitled" = "Be pavadinimo";
+"Add effect" = "Pridėti efektą";
+"Fade" = "Išblukimas";
+"High" = "Aukšta";
+"Low" = "Žema";
+"Not enough room here" = "Čia nepakanka vietos";
+"Copied!" = "Nukopijuota!";
+"Converting to GIF…" = "Konvertuojama į GIF…";
+"GIF conversion failed" = "Nepavyko konvertuoti į GIF";
+"No video track found" = "Vaizdo takelis nerastas";
+"Preview:" = "Peržiūra:";
+"Copy Screen Info" = "Kopijuoti ekrano informaciją";
+"Copies display and capture diagnostics to clipboard" = "Nukopijuoja ekrano ir fiksavimo diagnostikos duomenis į iškarpinę";
+
+/* Appearance / Settings */
+"Accent" = "Akcentas";
+"Icon" = "Piktograma";
+"Background" = "Fonas";
+"Custom" = "Pasirinktinė";
+"Theme:" = "Tema:";
+"Toolbar appearance:" = "Įrankių juostos išvaizda:";
+"Dark" = "Tamsi";
+"Light" = "Šviesi";
+"Follow System" = "Kaip sistemos";
+
+/* Settings — shortcuts help text */
+"Application" = "Programa";
+"Capture area and extract text" = "Fiksuoti sritį ir išskirti tekstą";
+"Capture area and read text/QR codes" = "Fiksuoti sritį ir nuskaityti tekstą / QR kodus";
+"Capture the full screen" = "Fiksuoti visą ekraną";
+"Counter for multi-screen captures" = "Skaitiklis kelių ekranų fiksavimui";
+"8-character random string (e.g. k3j7x9q2)" = "8 simbolių atsitiktinė eilutė (pvz., k3j7x9q2)";
+"Filename Template Tokens" = "Failo vardo šablono kintamieji";
+"Filename tokens" = "Failo vardo kintamieji";
+"Filename:" = "Failo vardas:";
+"Open an image file in the editor" = "Atidaryti paveikslėlio failą redaktoriuje";
+"Open the recent captures overlay" = "Atidaryti naujausių ekrano kopijų perdangą";
+"Open this settings window" = "Atidaryti šį nustatymų langą";
+"Quick capture (uses your Enter action)" = "Greitasis fiksavimas (naudoja jūsų Enter veiksmą)";
+"Re-capture the last selected area" = "Dar kartą fiksuoti paskutinę pažymėtą sritį";
+"Captured window title (screenshots only, blank otherwise)" = "Užfiksuoto lango pavadinimas (tik ekrano kopijoms, kitu atveju tuščias)";
+"Show available filename tokens" = "Rodyti galimus failo vardo kintamuosius";
+"Show supported URL scheme commands" = "Rodyti palaikomas URL schemos komandas";
+"Start area capture" = "Pradėti srities fiksavimą";
+"Start area recording" = "Pradėti srities įrašymą";
+"Start full-screen recording" = "Pradėti viso ekrano įrašymą";
+"Start scroll capture" = "Pradėti slinkties fiksavimą";
+"Stop the current recording" = "Sustabdyti dabartinį įrašymą";
+"Supported URL Scheme Commands" = "Palaikomos URL schemos komandos";
+"The file extension is appended automatically. Slashes and colons in {window} become dashes." = "Failo plėtinys pridedamas automatiškai. Pasvirieji brūkšniai ir dvitaškiai kintamajame {window} paverčiami brūkšneliais.";
+"Trigger macshot from Raycast, Alfred, Shortcuts, or any tool that opens URLs." = "Paleiskite „macshot“ iš „Raycast“, „Alfred“, „Komandų“ („Shortcuts“) arba bet kurio kito URL atidarančio įrankio.";
+"URL scheme info" = "URL schemos informacija";
+"sec (0 = never)" = "s (0 = niekada)";
+"Settings" = "Nustatymai";
+"Offline build: upload and cloud storage integrations are removed. Update checks may still connect to MacShot's update server. Screenshots and recordings stay local unless you share or save them yourself." = "Versija be interneto („Offline“): įkėlimo ir debesijos saugyklų integracijos pašalintos. Naujinimų patikros vis dar gali jungtis prie „MacShot“ naujinimų serverio. Ekrano kopijos ir įrašai lieka jūsų kompiuteryje, nebent patys juos bendrinate ar išsaugote.";
+
+/* Settings import/export (issues #265, #280) */
+"Settings Backup" = "Nustatymų atsarginė kopija";
+"Export Settings…" = "Eksportuoti nustatymus…";
+"Import Settings…" = "Importuoti nustatymus…";
+"Reveal Settings File in Finder" = "Rodyti nustatymų failą „Finder“";
+"Export your preferences to a file to move them to another Mac or a clean install. Upload credentials, your save folder, and screenshot history are not included. Settings are stored inside macshot's app container." = "Eksportuokite nustatymus į failą, kad galėtumėte juos perkelti į kitą „Mac“ arba naujai įdiegtą sistemą. Įkėlimo prisijungimo duomenys, išsaugojimo aplankas ir ekrano kopijų istorija neįtraukiami. Nustatymai saugomi „macshot“ programos konteineryje.";
+"Export Settings" = "Eksportuoti nustatymus";
+"Import Settings" = "Importuoti nustatymus";
+"Import failed" = "Importuoti nepavyko";
+"Settings exported" = "Nustatymai eksportuoti";
+"Settings imported" = "Nustatymai importuoti";
+"Import" = "Importuoti";
+"Later" = "Vėliau";
+"Relaunch Now" = "Paleisti iš naujo dabar";
+"Replace your current settings?" = "Pakeisti dabartinius nustatymus?";
+"Importing will replace your current preferences with the ones in this file. Your save folder, upload credentials, and screenshot history are kept. This cannot be undone." = "Importavus dabartiniai nustatymai bus pakeisti šiame faile esančiais nustatymais. Išsaugojimo aplankas, įkėlimo prisijungimo duomenys ir ekrano kopijų istorija bus išsaugoti. Šio veiksmo atšaukti neįmanoma.";
+"%d settings were applied. Relaunch macshot to apply all changes." = "Pritaikyta nustatymų: %d. Paleiskite „macshot“ iš naujo, kad visi pakeitimai įsigaliotų.";
+"A few large items were too big to include. Everything else was saved." = "Keli dideli elementai buvo per dideli, kad būtų įtraukti. Visa kita išsaugota.";
+"Your custom Beautify background image was too large to include. Everything else was saved." = "Jūsų pasirinktinis pagražinimo fono paveikslėlis buvo per didelis, kad būtų įtrauktas. Visa kita išsaugota.";
+"This file is not a valid macshot settings file." = "Šis failas nėra tinkamas „macshot“ nustatymų failas.";
+"This settings file contains no settings." = "Šiame nustatymų faile nėra jokių nustatymų.";
+"This settings file was made by a newer version of macshot. Please update macshot first." = "Šis nustatymų failas sukurtas naujesne „macshot“ versija. Pirmiausia atnaujinkite „macshot“.";
+
+/* URL scheme: ocr-translate (issue #283) */
+"Capture, translate, and overlay the text on the image" = "Fiksuoti, išversti ir uždėti tekstą ant paveikslėlio";
+
+/* URL scheme: edit (PR #272) */
+"Open a history entry in the editor (keeps annotations editable)" = "Atidaryti istorijos įrašą redaktoriuje (žymėjimai lieka redaguojami)";
+
+/* Measure tool: clamp toggle (#212) */
+"Limit to selection" = "Apriboti iki žymėjimo srities";
+"Effect" = "Efektas";
+"Font" = "Šriftas";
+"System" = "Sisteminis";
+
+/* Auto-adjust selection (#317) */
+"Auto-Adjust Selection" = "Automatiškai pakoreguoti žymėjimo sritį";
+"Auto-adjust selection" = "Automatiškai pakoreguoti žymėjimo sritį";
+"Could not analyze selection edges" = "Nepavyko išanalizuoti žymėjimo srities kraštų";
+"Detecting nearby edges…" = "Aptinkami gretimi kraštai…";
+"No nearby edges found" = "Gretimų kraštų nerasta";
+"Selection adjusted" = "Žymėjimo sritis pakoreguota";
+"Selection is already aligned" = "Žymėjimo sritis jau sulygiuota";
+"Recording failed: %@" = "Įrašyti nepavyko: %@";
+"Could not encode the screenshot." = "Nepavyko užkoduoti ekrano kopijos.";
+"Could not save the screenshot: %@" = "Nepavyko išsaugoti ekrano kopijos: %@";
+"Could not save the screenshot to history." = "Nepavyko išsaugoti ekrano kopijos istorijoje.";
+
+"Saving..." = "Išsaugoma…";
+
+"Show Recordings in Finder" = "Rodyti įrašus „Finder“";
+
+"Cancelled" = "Atšaukta";
+
+"Cancelling..." = "Atšaukiama…";
+"Preparing video..." = "Ruošiamas vaizdo įrašas…";
+"History is busy saving. Please try again shortly." = "Istorija šiuo metu išsaugoma. Netrukus bandykite dar kartą.";
+
+// Video editor accessibility
+"Play" = "Leisti";
+"Mute" = "Nutildyti";
+"Unmute" = "Įjungti garsą";
+
+/* Video editor (Studio) */
+"%.1f× · follows pointer" = "%.1f× · seka žymeklį";
+"Add" = "Pridėti";
+"Add Cut Here" = "Pridėti iškirpimą čia";
+"Add Text Here" = "Pridėti tekstą čia";
+"Add Zoom Here" = "Pridėti priartinimą čia";
+"Added %d captions" = "Pridėta subtitrų: %d";
+"Added %d zooms" = "Pridėta priartinimų: %d";
+"Apply Default Zoom to All" = "Taikyti numatytąjį priartinimą visiems";
+"Auto" = "Automatinis";
+"Auto Zoom" = "Automatinis priartinimas";
+"Auto Zoom needs pointer data, which macshot records with every new recording. You can still add zooms by double-clicking the zoom lane." = "Automatiniam priartinimui reikia žymeklio duomenų, kuriuos „macshot“ įrašo su kiekvienu nauju įrašu. Priartinimus vis tiek galite pridėti dukart spustelėję priartinimų takelį.";
+"Background blur" = "Fono suliejimas";
+"Background color" = "Fono spalva";
+"Background, padding, rounded corners and shadow" = "Fonas, paraštės, užapvalinti kampai ir šešėlis";
+"Bold Italic" = "Paryškintasis pasvirasis";
+"Box" = "Dėžutė";
+"Camera" = "Kamera";
+"Caption" = "Subtitras";
+"Captions" = "Subtitrai";
+"Captions are transcribed on this Mac. Nothing is uploaded." = "Subtitrai transkribuojami šiame „Mac“. Nieko neįkeliama.";
+"Choose Image…" = "Pasirinkti paveikslėlį…";
+"Click color" = "Paspaudimo spalva";
+"Clicks" = "Paspaudimai";
+"Clip" = "Įrašas";
+"Colors" = "Spalvos";
+"Connect nearby zooms" = "Sujungti artimus priartinimus";
+"Copy the edited video to the clipboard" = "Kopijuoti redaguotą vaizdo įrašą į iškarpinę";
+"Corner radius" = "Kampų spindulys";
+"Creates zooms that follow the pointer wherever you click or type. Adjust or delete them on the timeline." = "Sukuria priartinimus, sekančius žymeklį ten, kur spustelite ar renkate tekstą. Pakoreguokite arba ištrinkite juos laiko juostoje.";
+"Custom color" = "Pasirinktinė spalva";
+"Cut" = "Iškirpimas";
+"Cuts, speed and freeze frames" = "Iškirpimai, greitis ir sustabdyti kadrai";
+"Default zoom" = "Numatytasis priartinimas";
+"Dot" = "Taškas";
+"Double-click the text on the preview to edit it." = "Dukart spustelėkite tekstą peržiūroje, kad jį redaguotumėte.";
+"Double-click to add a zoom" = "Dukart spustelėkite, kad pridėtumėte priartinimą";
+"Double-click to add a zoom, or use Auto Zoom" = "Dukart spustelėkite, kad pridėtumėte priartinimą, arba naudokite automatinį priartinimą";
+"Drag the frame on the preview to choose where the zoom looks." = "Vilkite rėmelį peržiūroje, kad pasirinktumėte priartinimo vietą.";
+"Duration" = "Trukmė";
+"Edge highlight" = "Kraštų paryškinimas";
+"Edit Text" = "Redaguoti tekstą";
+"Editable pointer, clicks and keystrokes" = "Redaguojamas žymeklis, paspaudimai ir klavišų paspaudimai";
+"Edits" = "Redagavimai";
+"Export" = "Eksportuoti";
+"Export Subtitles (.srt)…" = "Eksportuoti subtitrus (.srt)…";
+"Fade in" = "Palaipsnis pasirodymas";
+"Fade out" = "Palaipsnis išnykimas";
+"Fit" = "Talpinti";
+"Fixed" = "Fiksuotas";
+"Fixed point" = "Fiksuotas taškas";
+"Focus" = "Židinys";
+"Follow" = "Sekti";
+"Follow Pointer" = "Sekti žymeklį";
+"Follow pointer" = "Sekti žymeklį";
+"Follow tightness" = "Sekimo tikslumas";
+"Format" = "Formatas";
+"Frame" = "Rėmelis";
+"Frame rate" = "Kadrų dažnis";
+"Frame the recording" = "Įrėminti įrašą";
+"Freeze Frame" = "Sustabdytas kadras";
+"Generate Captions" = "Generuoti subtitrus";
+"Gentle" = "Švelnus";
+"Gradient" = "Gradientas";
+"Hide ordinary typing, show key combinations" = "Slėpti įprastą rašymą, rodyti klavišų kombinacijas";
+"Hide when idle" = "Slėpti esant neveiklumui";
+"Hide while typing" = "Slėpti rašant";
+"Hold Focus" = "Fiksuoti židinį";
+"Idle delay" = "Neveiklumo delsa";
+"Image" = "Paveikslėlis";
+"Keystrokes" = "Klavišų paspaudimai";
+"Keystrokes in this recording are part of the video pixels." = "Šio įrašo klavišų paspaudimai yra įkepti vaizdo pikseliuose.";
+"Light appearance" = "Šviesi išvaizda";
+"Makes looping GIFs seamless" = "Padaro kartojamus GIF sklandžius";
+"Mirror" = "Veidrodinis atspindys";
+"Motion" = "Judesys";
+"Motion blur" = "Judesio suliejimas";
+"Next edit" = "Kitas redagavimas";
+"No clicks or typing found to zoom into" = "Nerasta paspaudimų ar rašymo, kuriuos būtų galima priartinti";
+"No speech was recognized" = "Kalbos neatpažinta";
+"No system wallpapers were found. Choose an image instead." = "Sistemos darbalaukio fonų nerasta. Vietoj to pasirinkite paveikslėlį.";
+"Off" = "Išjungta";
+"On-device speech recognition isn't available for your language on this Mac." = "Kalbos atpažinimas įrenginyje jūsų kalbai šiame „Mac“ nepasiekiamas.";
+"Original" = "Originalus";
+"Outline color" = "Kontūro spalva";
+"Outline width" = "Kontūro plotis";
+"Overlays" = "Perdangos";
+"Pan between zooms instead of zooming out" = "Slinkti tarp priartinimų vietoj atitolinimo";
+"Pill" = "Kapsulė";
+"Pointer" = "Žymeklis";
+"Position" = "Vieta";
+"Press animation" = "Paspaudimo animacija";
+"Previous edit" = "Ankstesnis redagavimas";
+"Quality" = "Kokybė";
+"Regenerate Captions" = "Perkurti subtitrus";
+"Regular" = "Įprastasis";
+"Remove Automatic Zooms" = "Pašalinti automatinius priartinimus";
+"Remove Captions" = "Pašalinti subtitrus";
+"Removes %.1f seconds from the video. Drag its edges on the timeline to adjust." = "Pašalina %.1f s iš vaizdo įrašo. Vilkite kraštus laiko juostoje, kad pakoreguotumėte.";
+"Return to start at the end" = "Pabaigoje grįžti į pradžią";
+"Ring" = "Žiedas";
+"Ripple" = "Ratilai";
+"Save As…" = "Išsaugoti kaip…";
+"Shape" = "Forma";
+"Shortcuts only" = "Tik spartieji klavišai";
+"Show camera" = "Rodyti kamerą";
+"Show captions" = "Rodyti subtitrus";
+"Show keystrokes" = "Rodyti klavišų paspaudimus";
+"Show pointer" = "Rodyti žymeklį";
+"Shrink during zooms" = "Sumažinti priartinant";
+"Smoothing" = "Glodinimas";
+"Snappy" = "Staigus";
+"Speech recognition is turned off for macshot in System Settings › Privacy & Security." = "Kalbos atpažinimas programai „macshot“ išjungtas: Sistemos nustatymai › Privatumas ir sauga.";
+"Speed" = "Greitis";
+"Spotlight" = "Prožektorius";
+"Square" = "Kvadratas";
+"Style" = "Stilius";
+"Tall" = "Aukštas";
+"Text and blur" = "Tekstas ir suliejimas";
+"The recording's audio could not be read." = "Nepavyko nuskaityti įrašo garso.";
+"This recording already shows the pointer in its pixels, so it can't be restyled. Zooms can still follow it." = "Šiame įraše žymeklis jau yra įkeptas pikseliuose, todėl jo stiliaus pakeisti negalima. Priartinimai vis tiek gali jį sekti.";
+"This recording has no audio to transcribe." = "Šiame įraše nėra garso, kurį būtų galima transkribuoti.";
+"This video has no recorded pointer data. Recordings made with macshot that open in the editor let you restyle, smooth and resize the pointer after recording." = "Šiame vaizdo įraše nėra įrašytų žymeklio duomenų. Su „macshot“ padaryti įrašai, atidaryti redaktoriuje, leidžia po įrašymo pakeisti žymeklio stilių, glodinti judesį ir keisti dydį.";
+"Title" = "Pavadinimas";
+"Transcribing…" = "Transkribuojama…";
+"Transition" = "Perėjimas";
+"Turn on Show Keystrokes before recording. macshot then records them separately so you can style them here." = "Prieš įrašydami įjunkite „Rodyti klavišų paspaudimus“. Tada „macshot“ įrašys juos atskirai, kad čia galėtumėte pakeisti jų stilių.";
+"Turn on the camera before recording. macshot records it separately so you can move, resize, restyle or hide it here, and shrink it during zooms." = "Prieš įrašydami įjunkite kamerą. „macshot“ ją įrašys atskirai, kad čia galėtumėte ją perkelti, keisti dydį, stilių ar paslėpti, taip pat sumažinti priartinant.";
+"Use Solid to hide sensitive information: blur and pixelation can sometimes be reversed." = "Jautriai informacijai paslėpti naudokite vientisą spalvą: suliejimą ir pikseliavimą kartais galima atkurti.";
+"Visibility" = "Matomumas";
+"Wallpaper" = "Darbalaukio fonas";
+"When recordings open in the editor, the pointer is recorded separately so you can smooth, resize, restyle or hide it, and add zooms that follow it." = "Kai įrašai atidaromi redaktoriuje, žymeklis įrašomas atskirai, kad galėtumėte jį glodinti, keisti dydį ir stilių arba paslėpti bei pridėti jį sekančius priartinimus.";
+"Wide" = "Platus";
+"Zoom in" = "Priartinti";
+"Zoom in timeline" = "Priartinti laiko juostą";
+"Zoom level" = "Priartinimo lygis";
+"Zoom out" = "Atitolinti";
+"Zoom out timeline" = "Atitolinti laiko juostą";
+"macOS" = "macOS";
+"Sway" = "Siūbavimas";
+
+"Snap webcam to corners when moved" = "Perkeliant prikabinti internetinę kamerą prie kampų";
+"Search emoji" = "Ieškoti jaustukų";
+"Hide the bottom toolbar" = "Slėpti apatinę įrankių juostą";
+"Pick tools with their keyboard shortcuts instead." = "Vietoj to įrankius rinkitės sparčiaisiais klavišais.";
+
+"Pin position:" = "Prisegimo vieta:";
+"Center of screen" = "Ekrano centre";
+"Original capture position" = "Pradinė fiksavimo vieta";
+
+"Default Colors" = "Numatytosios spalvos";
+"The preset swatches in the color picker." = "Iš anksto parinkti spalvų pavyzdžiai parinkiklyje.";
+"Add Color" = "Pridėti spalvą";
+"No default colors." = "Numatytųjų spalvų nėra.";
+
+/* Floating preview: click action & editor behavior */
+"Dismiss" = "Uždaryti";
+"Copy & dismiss" = "Kopijuoti ir uždaryti";
+"Close preview" = "Uždaryti peržiūrą";
+"Keep in stack" = "Palikti krūvoje";
+"Return to stack when editor closes" = "Grąžinti į krūvą uždarius redaktorių";
+"  Click on preview:" = "  Paspaudus peržiūrą:";
+"  When opened in Editor:" = "  Atidarius redaktoriuje:";
+
+/* Editable projects, Select tool, measure scale (#497) */
+"Centimeters (cm)" = "Centimetrai (cm)";
+"Choose an image or macshot project to open in the editor" = "Pasirinkite paveikslėlį arba „macshot“ projektą, kurį norite atidaryti redaktoriuje";
+"Could not open “%@”" = "Nepavyko atidaryti „%@“";
+"Could not save the project: %@" = "Nepavyko išsaugoti projekto: %@";
+"Current scale: 1 %@ = %@ px" = "Dabartinis mastelis: 1 %@ = %@ px";
+"Draw Reference Line" = "Nubrėžti atskaitos liniją";
+"Draw a measure line along something whose length you know" = "Nubrėžkite matavimo liniją palei objektą, kurio ilgį žinote";
+"Draw or select a measure line along something whose length you know, then enter that length." = "Nubrėžkite arba pasirinkite matavimo liniją palei objektą, kurio ilgį žinote, tada įveskite tą ilgį.";
+"Enter a length, like 90 mm, 3.5 in or 3 1/2 in." = "Įveskite ilgį, pvz., 90 mm, 3.5 in arba 3 1/2 in.";
+"Feet (ft)" = "Pėdos (ft)";
+"Inches (in)" = "Coliai (in)";
+"Measure Scale" = "Matavimo mastelis";
+"Measure in mm, cm, m, inches or feet using something of known length in the image" = "Matuokite mm, cm, m, coliais arba pėdomis pagal žinomo ilgio objektą vaizde";
+"Meters (m)" = "Metrai (m)";
+"Millimeters (mm)" = "Milimetrai (mm)";
+"Open..." = "Atidaryti…";
+"Real-world lengths are estimates. They are only reliable for things in the same plane as the reference line." = "Tikrojo pasaulio ilgiai yra apytiksliai. Jie patikimi tik objektams, esantiems toje pačioje plokštumoje kaip atskaitos linija.";
+"Remove Scale" = "Pašalinti mastelį";
+"Save Project" = "Išsaugoti projektą";
+"Save Project As..." = "Išsaugoti projektą kaip…";
+"Save as Editable Project (⇧⌘S)" = "Išsaugoti kaip redaguojamą projektą (⇧⌘S)";
+"Saves the image with every annotation still editable. Open the file in macshot to keep editing." = "Išsaugo paveikslėlį su visais vis dar redaguojamais žymėjimais. Atidarykite failą su „macshot“, kad galėtumėte tęsti redagavimą.";
+"Scale: %@" = "Mastelis: %@";
+"Select & Move" = "Žymėti ir perkelti";
+"Set Scale" = "Nustatyti mastelį";
+"Set Scale..." = "Nustatyti mastelį…";
+"Show lengths in" = "Ilgio vienetai";
+"Some annotations in this project could not be restored, so it opened flattened. The original file is unchanged." = "Kai kurių šio projekto žymėjimų nepavyko atkurti, todėl jis atidarytas suplokštintas. Originalus failas nepakeistas.";
+"The file is not a macshot project or is damaged." = "Šis failas nėra „macshot“ projektas arba yra sugadintas.";
+"The project could not be prepared for saving." = "Nepavyko paruošti projekto išsaugojimui.";
+"The image is too large to save as an editable project." = "Paveikslėlis per didelis, kad būtų išsaugotas kaip redaguojamas projektas.";
+"The project file is too large to open." = "Projekto failas per didelis, kad būtų atidarytas.";
+"The project's image could not be read." = "Nepavyko nuskaityti projekto paveikslėlio.";
+"This line is %d px long. How long is it in real life?" = "Šios linijos ilgis yra %d px. Koks jos ilgis tikrovėje?";
+"e.g. 90 mm or 3 1/2 in" = "pvz., 90 mm arba 3 1/2 in";

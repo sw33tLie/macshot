@@ -273,6 +273,7 @@
 				it,
 				ja,
 				ko,
+				lt,
 				ms,
 				nb,
 				nl,

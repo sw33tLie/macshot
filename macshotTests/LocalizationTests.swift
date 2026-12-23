@@ -264,6 +264,13 @@ final class LocalizationTests: XCTestCase {
         case "sv": validPlainWords = ["andra", "fast"]
         // "imleci" (the pointer, accusative) vs "imleç" (pointer).
         case "tr": validPlainWords = ["imleci"]
+        // Nominative singular vs accusative singular ("-a"/"-ą") and neuter
+        // forms ("visa", "kita", "pasirinkta").
+        case "lt": validPlainWords = [
+            "informacija", "istorija", "kamera", "kita", "kopija", "linija",
+            "nuoroda", "pasirinkta", "perdanga", "piktograma", "prieiga",
+            "programa", "spalva", "talpykla", "tvarka", "vientisa", "vieta", "visa",
+        ]
         // "comanda" (the command) vs "comandă" (a command).
         // "comanda" (the command) vs "comandă" (a command); "scara" (the
         // scale) vs "scară" (a scale); "a continua" (to continue) vs
