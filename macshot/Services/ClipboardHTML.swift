@@ -12,7 +12,7 @@ enum ClipboardHTML {
                 ?? String(data: data, encoding: .isoLatin1),
               // Clipboard formatting never needs custom entity declarations.
               text.range(of: "<!ENTITY", options: .caseInsensitive) == nil,
-              let document = try? XMLDocument(data: Data(text.utf8),
+              let document = try? XMLDocument(xmlString: text,
                 options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever]),
               let root = document.rootElement() else { return Data() }
         var remaining = maximumCharacters
