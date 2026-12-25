@@ -110,6 +110,16 @@ final class ClipboardPinSafetyTests: XCTestCase {
         String(decoding: ClipboardTextPinRenderer.sanitizedHTML(Data(html.utf8)), as: UTF8.self)
     }
 
+    func testPinnedHTMLPreservesUnicodeWithAndWithoutHTML5Charset() throws {
+        let text = "因此，之前猜测的 HTML 编码 🐱 café"
+        for html in ["<meta charset='utf-8'>\(text)", "<strong>\(text)</strong>",
+                     "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>\(text)</body></html>"] {
+            XCTAssertTrue(sanitized(html).contains(text))
+            let pinned = try XCTUnwrap(ClipboardTextPinRenderer.attributedString(html: Data(html.utf8)))
+            XCTAssertEqual(pinned.string.trimmingCharacters(in: .whitespacesAndNewlines), text)
+        }
+    }
+
     func testRemoteImagesAreStrippedFromPastedHTML() {
         // This is the tracking-pixel case: pinning an HTML email or a web
         // selection must not tell the sender the user opened it.
