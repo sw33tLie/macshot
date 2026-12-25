@@ -49,6 +49,55 @@ final class OverlayAutoSelectionTests: XCTestCase {
     private let snapOff: [String: Any?] = ["captureSnapMode": OverlayView.SnapMode.off.rawValue]
     private let snapOn: [String: Any?] = ["captureSnapMode": OverlayView.SnapMode.window.rawValue]
 
+    func testOneShotRatioConstrainsDragOnSecondDisplayUntilReset() {
+        withDefaults(["keepAspectRatio": false, "openEditorAfterSelection": false]) {
+            let (first, _) = makeOverlay()
+            let (second, _) = makeOverlay()
+            second.presetSession = first.presetSession
+            first.setPreSelectionPreset(.ratio(2))
+            let start = NSPoint(x: 20, y: 20), end = NSPoint(x: 220, y: 180)
+            drag(second, from: start, to: end)
+            XCTAssertEqual(second.selectionRect.size, NSSize(width: 200, height: 100))
+            XCTAssertEqual(second.lockedAspect, 2)
+            second.reset()
+            XCTAssertNil(second.lockedAspect)
+            drag(second, from: start, to: end)
+            XCTAssertEqual(second.selectionRect.size, NSSize(width: 200, height: 160))
+        }
+    }
+
+    func testKeptResolutionStillConstrainsTheNextDragUntilDisabled() {
+        withDefaults(["keepAspectRatio": true, "keepAspectRatioValue": 0,
+                      "preSelectionResolutionPresetKind": nil, "preSelectionResolutionPresetWidth": nil,
+                      "preSelectionResolutionPresetHeight": nil, "openEditorAfterSelection": false]) {
+            let (first, _) = makeOverlay()
+            let (second, _) = makeOverlay(width: 600, height: 400)
+            second.presetSession = first.presetSession
+            first.setPreSelectionPreset(.resolution(w: 320, h: 180))
+            let start = NSPoint(x: 20, y: 20), end = NSPoint(x: 220, y: 180)
+            for _ in 0..<2 {
+                drag(second, from: start, to: end)
+                XCTAssertEqual(second.selectionPixelSize.w, 320)
+                XCTAssertEqual(second.selectionPixelSize.h, 180)
+                XCTAssertNil(second.lockedAspect)
+                second.reset()
+            }
+            second.keepRatioForNextCaptures = false
+            second.reset()
+            drag(second, from: start, to: end)
+            XCTAssertEqual(second.selectionRect.size, NSSize(width: 200, height: 160))
+        }
+    }
+
+    func testDefaultPinShortcutAfterDragSelection() {
+        withDefaults(["overlayToolShortcuts": nil, "openEditorAfterSelection": false, "keepAspectRatio": false]) {
+            let (view, delegate) = makeOverlay()
+            drag(view, from: NSPoint(x: 20, y: 20), to: NSPoint(x: 220, y: 180))
+            view.keyDown(with: TestKeyEvent.keyDown(characters: "f", keyCode: TestKeyEvent.Code.f))
+            XCTAssertEqual(delegate.pinRequests, 1)
+        }
+    }
+
     // MARK: - Capture OCR & QR
 
     func testDragSelectionRunsOCR() {
@@ -262,7 +311,8 @@ final class RecordingOverlayDelegate: OverlayViewDelegate {
     func overlayViewSelectionDidChange(_ rect: NSRect) {}
     func overlayViewDidRequestSave() {}
     func overlayViewDidRequestSaveAs() {}
-    func overlayViewDidRequestPin() {}
+    private(set) var pinRequests = 0
+    func overlayViewDidRequestPin() { pinRequests += 1 }
     func overlayViewDidRequestFileSave() {}
     func overlayViewDidRequestUpload() {}
     func overlayViewDidRequestShare(anchorView: NSView?) {}

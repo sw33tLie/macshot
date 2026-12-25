@@ -168,6 +168,13 @@ enum VisionOCR {
            !result.contains(where: { key($0)?.language == "en" }) {
             result.append(english.0)
         }
+        // With English first, Vision can turn Simplified Chinese into Latin
+        // punctuation on technical lines (#562). Only change the reproduced
+        // leading pair, preserving the relative priority of other scripts.
+        if result.count >= 2, key(result[0])?.language == "en",
+           let second = key(result[1]), second.language == "zh", second.script == "Hans" {
+            result.swapAt(0, 1)
+        }
         return result.allSatisfy({ key($0)?.language == "en" }) ? [] : result
     }
 

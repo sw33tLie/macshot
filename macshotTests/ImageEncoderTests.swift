@@ -73,6 +73,22 @@ final class ImageEncoderTests: XCTestCase {
 
     // MARK: - PNG is exact
 
+    func testSavedPNGPreservesRetinaPointSize() throws {
+        let image = ImageProbe.quadrantImage(width: 1442, height: 252)
+        image.size = NSSize(width: 721, height: 126)
+        for downscale in [false, true] {
+            let data = try encode(format: .png, downscale: downscale, image: image)
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+            let props = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any])
+            XCTAssertEqual(props[kCGImagePropertyPixelWidth as String] as? Int, downscale ? 721 : 1442)
+            XCTAssertEqual(props[kCGImagePropertyPixelHeight as String] as? Int, downscale ? 126 : 252)
+            for key in [kCGImagePropertyDPIWidth, kCGImagePropertyDPIHeight] {
+                let dpi = (props[key as String] as? NSNumber)?.doubleValue ?? 72
+                XCTAssertEqual(dpi, downscale ? 72 : 144, accuracy: 0.02)
+            }
+        }
+    }
+
     func testPNGPreservesPixelsExactly() throws {
         let source = ImageProbe.quadrantImage(width: 40, height: 40)
         let data = try encode(format: .png, image: source)

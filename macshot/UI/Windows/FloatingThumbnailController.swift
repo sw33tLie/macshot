@@ -300,7 +300,7 @@ enum FloatingThumbnailCorner: String {
     }
 }
 
-private enum ThumbnailDismissGesture {
+enum ThumbnailDismissGesture {
     case mouseDrag
     case scroll
 }
@@ -890,7 +890,7 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
 
 // MARK: - Thumbnail View
 
-private class ThumbnailView: NSView {
+class ThumbnailView: NSView {
 
     var onDragStarted: ((NSEvent) -> Void)?
     var onClose:    (() -> Void)?
@@ -929,6 +929,7 @@ private class ThumbnailView: NSView {
     private let thumbSize: NSSize
     private let fitsImageInPreview = UserDefaults.standard.bool(forKey: "thumbnailLetterbox")
     private var dragStartScreenPoint: NSPoint?
+    private var pressedButtonRect: NSRect?
     private var dragMode: DragMode = .idle
     private var dismissDragOffset: CGFloat = 0
     private var scrollDismissOffset: CGFloat = 0
@@ -943,12 +944,12 @@ private class ThumbnailView: NSView {
     // Corner button hit rects (in view coords, updated in draw)
     private var closeBtnRect:  NSRect = .zero
     private var pinBtnRect:    NSRect = .zero
-    private var editBtnRect:   NSRect = .zero
+    private(set) var editBtnRect:   NSRect = .zero
     #if !OFFLINE
     private var uploadBtnRect: NSRect = .zero
     #endif
-    private var copyBtnRect:   NSRect = .zero
-    private var saveBtnRect:   NSRect = .zero
+    private(set) var copyBtnRect:   NSRect = .zero
+    private(set) var saveBtnRect:   NSRect = .zero
 
     private var hoveredRect: NSRect = .zero
 
@@ -960,7 +961,7 @@ private class ThumbnailView: NSView {
         case exporting
     }
 
-    private struct ScrollDismissSample {
+    struct ScrollDismissSample {
         let rawDX: CGFloat
         let rawDY: CGFloat
         let didBegin: Bool
@@ -1203,7 +1204,8 @@ private class ThumbnailView: NSView {
         dragStartScreenPoint = screenPoint(for: event)
         dismissDragOffset = 0
         let point = convert(event.locationInWindow, from: nil)
-        dragMode = actionButtonRect(containing: point) == nil ? .pending : .button
+        pressedButtonRect = actionButtonRect(containing: point)
+        dragMode = pressedButtonRect == nil ? .pending : .button
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -1211,20 +1213,20 @@ private class ThumbnailView: NSView {
         let current = screenPoint(for: event)
 
         switch dragMode {
-        case .button, .exporting:
+        case .exporting:
             return
         case .dismissing:
             dismissDragOffset = max(0, (current.x - start.x) * dismissDirection)
             onDismissDragChanged?(dismissDragOffset)
             return
-        case .idle, .pending:
+        case .idle, .pending, .button:
             break
         }
 
         let dx = current.x - start.x
         let dy = current.y - start.y
         let distance = hypot(dx, dy)
-        guard distance > 4 else { return }
+        guard distance > (dragMode == .button ? 8 : 4) else { return }
 
         let directionalOffset = dx * dismissDirection
         let isEdgewardDismiss = directionalOffset > 6 && abs(dx) >= max(6, abs(dy) * 0.35)
@@ -1254,6 +1256,8 @@ private class ThumbnailView: NSView {
         dragStartScreenPoint = nil
         let p = convert(event.locationInWindow, from: nil)
         defer { resetMouseDragState() }
+        // Releasing off a pressed button cancels the click, including body actions.
+        if let pressedButtonRect, actionButtonRect(containing: p) != pressedButtonRect { return }
 
         if closeBtnRect.contains(p)  { onClose?();  return }
         if pinBtnRect.contains(p)    { onPin?();    return }
@@ -1272,7 +1276,7 @@ private class ThumbnailView: NSView {
         handleScrollDismiss(sample: Self.scrollDismissSample(from: event), isOverButton: false)
     }
 
-    private func handleScrollDismiss(sample: ScrollDismissSample, isOverButton: Bool?) {
+    func handleScrollDismiss(sample: ScrollDismissSample, isOverButton: Bool?) {
         guard sample.isTrackpadLike else { return }
 
         if sample.didBegin {
@@ -1303,7 +1307,9 @@ private class ThumbnailView: NSView {
             scrollDismissOffset += directionalDelta
             onDismissDragChanged?(scrollDismissOffset)
             scheduleScrollDismissEnd(after: scrollDismissFallbackDelay(for: sample))
-        } else if scrollDismissOffset > 0 {
+        } else if isScrollDismissing {
+            scrollDismissOffset = max(0, scrollDismissOffset + directionalDelta)
+            onDismissDragChanged?(scrollDismissOffset)
             scheduleScrollDismissEnd(after: scrollDismissFallbackDelay(for: sample))
         }
 
@@ -1334,12 +1340,13 @@ private class ThumbnailView: NSView {
 
     private func resetMouseDragState() {
         dragStartScreenPoint = nil
+        pressedButtonRect = nil
         dragMode = .idle
         dismissDragOffset = 0
     }
 
     private func screenPoint(for event: NSEvent) -> NSPoint {
-        window?.convertPoint(toScreen: event.locationInWindow) ?? NSEvent.mouseLocation
+        window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
     }
 
     private func actionButtonRect(containing point: NSPoint) -> NSRect? {
@@ -1409,13 +1416,15 @@ private class ThumbnailView: NSView {
         sample.hasGesturePhase ? 0.8 : 0.45
     }
 
-    private func finishScrollDismiss() {
+    func finishScrollDismiss() {
         scrollDismissEndTask?.cancel()
         scrollDismissEndTask = nil
         removeScrollDismissMonitors()
         guard scrollDismissOffset > 0 else {
+            let wasDismissing = isScrollDismissing
             isScrollDismissing = false
             scrollGestureStartedOnButton = false
+            if wasDismissing { onDismissDragCancelled?() }
             return
         }
         let offset = scrollDismissOffset

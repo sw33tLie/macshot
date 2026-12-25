@@ -27,6 +27,7 @@ class ScrollCaptureHUDView: NSView {
         addSubview(infoLabel)
 
         autoScrollButton.title = L("Auto Scroll")
+        autoScrollButton.toolTip = "\(L("Auto Scroll")) (\(L("Space")))"
         autoScrollButton.bezelStyle = .recessed
         autoScrollButton.isBordered = false
         autoScrollButton.wantsLayer = true

@@ -55,6 +55,11 @@ extension OverlayView {
     private static func isWindowSnapCandidate(_ info: [String: Any]) -> Bool {
         guard let layer = info[kCGWindowLayer as String] as? Int else { return false }
         if layer == 0 { return true }
+        if layer == Int(CGWindowLevelForKey(.floatingWindow)) {
+            // Include always-on-top documents, but skip our own floating panels.
+            guard let pid = info[kCGWindowOwnerPID as String] as? Int, pid != Int(getpid()) else { return false }
+            return (info[kCGWindowAlpha as String] as? Double ?? 1) > 0
+        }
 
         // Finder's Spacebar preview is rendered by a Quick Look helper/panel,
         // not always as a regular layer-0 app window. Keep the broad nonzero
@@ -96,6 +101,13 @@ extension OverlayView {
                 [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
         else { return nil }
 
+        return windowAtPoint(in: windowList, screenPoint: screenPoint, overlayWindowNumber: overlayWindowNumber,
+                             windowOrigin: windowOrigin, viewBounds: viewBounds, screenH: screenH)
+    }
+
+    static func windowAtPoint(in windowList: [[String: Any]], screenPoint: NSPoint,
+                              overlayWindowNumber: Int, windowOrigin: NSPoint,
+                              viewBounds: NSRect, screenH: CGFloat) -> WindowSnapResult? {
         var frontmost: WindowSnapCandidate?
         var sameOwnerCandidates: [WindowSnapCandidate] = []
 
@@ -120,6 +132,9 @@ extension OverlayView {
                     width: appKitRect.width,
                     height: appKitRect.height
                 )
+                // Full-display floating layers can be click-through dimmers.
+                if info[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.floatingWindow)),
+                   viewRect.contains(viewBounds) { continue }
                 let candidate = WindowSnapCandidate(
                     rect: viewRect.intersection(viewBounds),
                     windowID: CGWindowID(winNum),

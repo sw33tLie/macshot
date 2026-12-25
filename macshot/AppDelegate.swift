@@ -1494,7 +1494,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
         var remaining = seconds
         delayTimer?.invalidate()
-        delayTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] timer in
             remaining -= 1
             if remaining <= 0 {
                 timer.invalidate()
@@ -1508,6 +1508,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                 countdownView.needsDisplay = true
             }
         }
+        // Menus run the main loop in event-tracking mode. A default-mode
+        // timer freezes precisely when the user wants to capture a menu.
+        delayTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     private func removeDelayEscMonitors() {
@@ -1556,11 +1560,22 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // Pull (don't construct) overlay controllers from the persistent pool.
         // Each controller's NSPanel was created and warmed at launch / pool
         // rebuild, so WindowServer's per-window cache is already hot.
+        // Every display by default; only the pointer's display when the user
+        // asked for that in Settings. "Capture last area" keeps the display the
+        // area was on, so the restored selection still has an overlay to land in.
+        let restoreFrame = pendingRestoreLastArea
+            ? UserDefaults.standard.string(forKey: "lastSelectionScreenFrame").map(NSRectFromString)
+            : nil
+        let overlayScreens = OverlayDisplayScope.screens(
+            from: screens, pointer: mouseLocation, preferredFrame: restoreFrame)
+
         var controllers: [OverlayWindowController] = []
-        for screen in screens {
+        let presetSession = OverlayView.PresetSession()
+        for screen in overlayScreens {
             let controller = measureCaptureTiming("acquire pooled overlay") {
                 pooledController(for: screen)
             }
+            controller.usePresetSession(presetSession)
             controller.overlayDelegate = self
             if let trace = captureTimingTrace {
                 controller.timingMark = { label in trace.mark(label) }
@@ -2979,6 +2994,7 @@ extension AppDelegate: OverlayWindowControllerDelegate {
     }
 
     func overlayDidRequestStartRecording(_ controller: OverlayWindowController, rect: NSRect, screen: NSScreen) {
+        controller.rememberSelection()
         recordingScreenRect = rect
         recordingScreen = screen
 
@@ -3804,6 +3820,7 @@ extension AppDelegate: OverlayWindowControllerDelegate {
     }
 
     private func handleScrollCaptureCompleted(finalImage: NSImage?) {
+        if finalImage != nil { scrollCaptureOverlayController?.rememberSelection() }
         scrollCapturePreviewPanel?.close()
         scrollCapturePreviewPanel = nil
         scrollCaptureOverlayController?.setScrollCaptureState(isActive: false)
