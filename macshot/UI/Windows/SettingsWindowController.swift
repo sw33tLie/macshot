@@ -94,6 +94,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     private var boundarySnapCheckbox: NSButton!
     private var browserElementSnapCheckbox: NSButton!
     private var captureCursorCheckbox: NSButton!
+    private var windowShadowCheckbox: NSButton!
     private var overlayPointerDisplayOnlyCheckbox: NSButton!
     private var doubleClickToCopyCheckbox: NSButton!
     private var hideCaptureInstructionsCheckbox: NSButton!
@@ -830,6 +831,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
             target: self,
             action: #selector(browserElementSnapChanged(_:)))
         captureCursorCheckbox = NSButton(checkboxWithTitle: L("Capture mouse cursor in screenshot"), target: self, action: #selector(captureCursorChanged(_:)))
+        windowShadowCheckbox = NSButton(checkboxWithTitle: L("Include shadow in window captures"), target: self, action: #selector(windowShadowChanged(_:)))
         overlayPointerDisplayOnlyCheckbox = NSButton(
             checkboxWithTitle: L("Show capture overlay only on the display under the pointer"),
             target: self,
@@ -966,6 +968,9 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         browserElementSnapNote.font = NSFont.systemFont(ofSize: 10)
         browserElementSnapNote.textColor = .secondaryLabelColor
         stack.addArrangedSubview(indented(browserElementSnapNote))
+        stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
+
+        stack.addArrangedSubview(indented(windowShadowCheckbox))
         stack.setCustomSpacing(6, after: stack.arrangedSubviews.last!)
 
         stack.addArrangedSubview(indented(captureCursorCheckbox))
@@ -2846,6 +2851,7 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
         showToolShortcutsInTooltipsCheckbox.state = UserDefaults.standard.bool(forKey: "showToolShortcutsInTooltips") ? .on : .off
 
         captureCursorCheckbox.state = UserDefaults.standard.bool(forKey: "captureCursor") ? .on : .off
+        windowShadowCheckbox.state = ScreenCaptureManager.windowCaptureIncludesShadow ? .on : .off
         overlayPointerDisplayOnlyCheckbox.state = OverlayDisplayScope.pointerDisplayOnly ? .on : .off
         doubleClickToCopyCheckbox.state = (UserDefaults.standard.object(forKey: "doubleClickToCopy") as? Bool ?? true) ? .on : .off
         hideCaptureInstructionsCheckbox.state = UserDefaults.standard.bool(forKey: "hideCaptureInstructions") ? .on : .off
@@ -3496,6 +3502,10 @@ class SettingsWindowController: NSWindowController, NSToolbarDelegate, NSWindowD
     }
     @objc private func captureCursorChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: "captureCursor")
+    }
+    @objc private func windowShadowChanged(_ sender: NSButton) {
+        UserDefaults.standard.set(
+            sender.state == .on, forKey: ScreenCaptureManager.windowCaptureIncludesShadowKey)
     }
     @objc private func overlayPointerDisplayOnlyChanged(_ sender: NSButton) {
         UserDefaults.standard.set(sender.state == .on, forKey: OverlayDisplayScope.userDefaultsKey)

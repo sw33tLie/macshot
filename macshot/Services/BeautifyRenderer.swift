@@ -40,6 +40,9 @@ struct BeautifyConfig {
     var shadowRadius: CGFloat = 20  // 0..100
     var bgRadius: CGFloat = 8      // 0..30 (outer background corner radius)
     var isWindowSnap: Bool = false  // true = selection came from window snap, skip synthetic title bar
+    /// A window snap's system shadow, in points, when the image carries one.
+    /// Beautify then adds no shadow of its own and centers the window frame.
+    var windowShadowInsets: WindowShadowInsets?
     var customBackgroundImage: NSImage?  // custom image background (nil = use gradient)
     var backgroundBlur: CGFloat = 0     // 0..50 blur radius for custom background
     /// When false, the padding stays clear and the existing shadow is the only
@@ -50,6 +53,12 @@ struct BeautifyConfig {
 
     /// Whether a custom background image is active
     var isCustomBackground: Bool { customBackgroundImage != nil }
+
+    /// `windowShadowInsets` when there is a shadow to lay out around.
+    var systemShadowInsets: WindowShadowInsets? {
+        guard let windowShadowInsets, !windowShadowInsets.isZero else { return nil }
+        return windowShadowInsets
+    }
 
     /// Pre-render the custom background image (with blur) into a CGImage for fast drawing.
     /// Call once when the image or blur changes, not on every draw.
@@ -483,6 +492,9 @@ class BeautifyRenderer {
     static func render(image: NSImage, config: BeautifyConfig) -> NSImage {
         // Snapped windows always use the dedicated renderer (no synthetic chrome needed)
         if config.isWindowSnap {
+            if let insets = config.systemShadowInsets {
+                return renderShadowedWindow(image: image, insets: insets, config: config)
+            }
             return renderSnappedWindow(image: image, config: config)
         }
         switch config.mode {
@@ -497,7 +509,24 @@ class BeautifyRenderer {
     /// Every style insets it by the padding; the window style's title bar sits
     /// above it, so the content is not centered in that output.
     static func contentRect(forImageSize size: NSSize, config: BeautifyConfig) -> NSRect {
-        NSRect(x: config.padding, y: config.padding, width: size.width, height: size.height)
+        if config.isWindowSnap, let insets = config.systemShadowInsets {
+            let imageRect = NSRect(origin: .zero, size: size)
+            let canvas = shadowedWindowCanvas(imageRect: imageRect, insets: insets, padding: config.padding)
+            return imageRect.offsetBy(dx: -canvas.minX, dy: -canvas.minY)
+        }
+        return NSRect(x: config.padding, y: config.padding, width: size.width, height: size.height)
+    }
+
+    /// The canvas around a window snap that carries its system shadow, in the
+    /// space of `imageRect` (where the shadowed image lies). Each axis gets the
+    /// padding plus the larger of its two shadow insets, so the window frame is
+    /// centered and the shadow, deeper below than above, is never clipped.
+    static func shadowedWindowCanvas(
+        imageRect: NSRect, insets: WindowShadowInsets, padding: CGFloat
+    ) -> NSRect {
+        insets.inset(imageRect).insetBy(
+            dx: -(padding + max(insets.left, insets.right)),
+            dy: -(padding + max(insets.top, insets.bottom)))
     }
 
     static func shadowAlpha(for radius: CGFloat) -> CGFloat {
@@ -907,6 +936,38 @@ class BeautifyRenderer {
             }
             image.draw(in: imageRect, from: .zero, operation: .sourceOver, fraction: 1.0)
 
+            success = true
+            return true
+        }
+        if !success {
+            _ = result.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        return success ? result : image
+    }
+
+    /// A window snap with its system shadow already in the pixels: background
+    /// behind it, no synthetic shadow on top of the real one.
+    private static func renderShadowedWindow(
+        image: NSImage, insets: WindowShadowInsets, config: BeautifyConfig
+    ) -> NSImage {
+        let imageRect = NSRect(origin: .zero, size: image.size)
+        let canvas = shadowedWindowCanvas(imageRect: imageRect, insets: insets, padding: config.padding)
+        let size = canvas.size
+        let prerenderedMesh = config.backgroundEnabled
+            ? prerenderBackground(config: config, width: Int(size.width), height: Int(size.height))
+            : nil
+
+        var success = false
+        let result = NSImage(size: size, flipped: false) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return true }
+            context.saveGState()
+            paintCanvasBackground(
+                in: NSRect(origin: .zero, size: size), config: config,
+                context: context, prerenderedMesh: prerenderedMesh)
+            context.restoreGState()
+            image.draw(
+                in: imageRect.offsetBy(dx: -canvas.minX, dy: -canvas.minY),
+                from: .zero, operation: .sourceOver, fraction: 1.0)
             success = true
             return true
         }
