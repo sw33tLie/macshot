@@ -766,6 +766,8 @@
 "Play" = "Αναπαραγωγή";
 "Mute" = "Σίγαση";
 "Unmute" = "Κατάργηση σίγασης";
+"Full-screen preview" = "Προεπισκόπηση σε πλήρη οθόνη";
+"Exit full-screen preview" = "Έξοδος από την προεπισκόπηση σε πλήρη οθόνη";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · ακολουθεί τον δείκτη";

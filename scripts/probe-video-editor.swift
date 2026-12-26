@@ -7,6 +7,9 @@ enum ProbeInput {
     static var url: URL { directory.appendingPathComponent("input.mp4") }
 }
 func L(_ value: String) -> String { value }
+extension Notification.Name {
+    static let toolbarColorsDidChange = Notification.Name("toolbarColorsDidChange")
+}
 enum ToolbarLayout {
     static var bgColor: NSColor { NSColor(srgbRed: 0.12, green: 0.12, blue: 0.12, alpha: 1) }
     static var iconColor: NSColor { .white }

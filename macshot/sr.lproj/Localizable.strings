@@ -766,6 +766,8 @@
 "Play" = "Репродукуј";
 "Mute" = "Искључи звук";
 "Unmute" = "Укључи звук";
+"Full-screen preview" = "Преглед преко целог екрана";
+"Exit full-screen preview" = "Изађи из прегледа преко целог екрана";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · прати показивач";

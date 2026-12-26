@@ -745,6 +745,8 @@
 "Play" = "Riproduci";
 "Mute" = "Disattiva audio";
 "Unmute" = "Riattiva audio";
+"Full-screen preview" = "Anteprima a tutto schermo";
+"Exit full-screen preview" = "Esci dall’anteprima a tutto schermo";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · segue il puntatore";

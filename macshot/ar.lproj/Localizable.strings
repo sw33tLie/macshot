@@ -766,6 +766,8 @@
 "Play" = "تشغيل";
 "Mute" = "كتم الصوت";
 "Unmute" = "إلغاء كتم الصوت";
+"Full-screen preview" = "معاينة بملء الشاشة";
+"Exit full-screen preview" = "الخروج من المعاينة بملء الشاشة";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · يتبع المؤشر";

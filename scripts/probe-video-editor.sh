@@ -83,6 +83,7 @@ sources=(
   macshot/Services/FilenameSanitizer.swift
   macshot/Services/KeyboardShortcutMatcher.swift
   macshot/Services/MediaExportCoordinator.swift
+  macshot/Services/PresetColorPalette.swift
   macshot/Services/VideoSourceSnapshot.swift
   macshot/UI/Editor/Video/VideoEditorChrome.swift
   macshot/UI/Editor/Video/VideoEditorDocument.swift
@@ -96,6 +97,7 @@ sources=(
   macshot/UI/Editor/VideoEditorWindowController.swift
   macshot/UI/Editor/VideoEditorWindowController+Export.swift
   macshot/UI/Popover/ColorPickerView.swift
+  macshot/UI/Popover/ForeignTextEditing.swift
   macshot/UI/Popover/PopoverHelper.swift
   macshot/UI/Tools/ScopedUndoTextView.swift
   macshot/UI/Windows/MediaExportProgressController.swift

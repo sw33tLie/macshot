@@ -764,6 +764,8 @@
 "Play" = "Reproduzir";
 "Mute" = "Silenciar";
 "Unmute" = "Ativar som";
+"Full-screen preview" = "Prévia em tela cheia";
+"Exit full-screen preview" = "Sair da prévia em tela cheia";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · segue o ponteiro";

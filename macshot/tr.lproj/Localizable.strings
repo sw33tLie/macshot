@@ -766,6 +766,8 @@
 "Play" = "Oynat";
 "Mute" = "Sesi kapat";
 "Unmute" = "Sesi aç";
+"Full-screen preview" = "Tam ekran önizleme";
+"Exit full-screen preview" = "Tam ekran önizlemeden çık";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · imleci izler";

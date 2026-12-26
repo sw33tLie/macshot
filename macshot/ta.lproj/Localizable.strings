@@ -766,6 +766,8 @@
 "Play" = "இயக்கு";
 "Mute" = "ஒலியை முடக்கு";
 "Unmute" = "ஒலியை இயக்கு";
+"Full-screen preview" = "முழுத்திரை முன்னோட்டம்";
+"Exit full-screen preview" = "முழுத்திரை முன்னோட்டத்திலிருந்து வெளியேறு";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · சுட்டியைப் பின்தொடர்கிறது";

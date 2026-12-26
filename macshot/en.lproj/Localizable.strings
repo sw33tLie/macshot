@@ -726,6 +726,8 @@
 "Play" = "Play";
 "Mute" = "Mute";
 "Unmute" = "Unmute";
+"Full-screen preview" = "Full-screen preview";
+"Exit full-screen preview" = "Exit full-screen preview";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · follows pointer";

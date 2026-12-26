@@ -764,6 +764,8 @@
 "Play" = "Přehrát";
 "Mute" = "Ztlumit";
 "Unmute" = "Zapnout zvuk";
+"Full-screen preview" = "Náhled na celé obrazovce";
+"Exit full-screen preview" = "Ukončit náhled na celé obrazovce";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · sleduje ukazatel";

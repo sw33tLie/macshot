@@ -764,6 +764,8 @@
 "Play" = "Wiedergeben";
 "Mute" = "Stummschalten";
 "Unmute" = "Ton einschalten";
+"Full-screen preview" = "Vollbildvorschau";
+"Exit full-screen preview" = "Vollbildvorschau beenden";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · folgt dem Zeiger";

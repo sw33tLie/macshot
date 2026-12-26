@@ -133,7 +133,13 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         inspector.translatesAutoresizingMaskIntoConstraints = false
         stageToolbar = VideoStageToolbar(target: self)
         stage = VideoStageView(document: editorDocument, playback: playback)
-        stage.translatesAutoresizingMaskIntoConstraints = false
+        // AppKit moves the stage to a separate window during full-screen
+        // preview. Keep the editor's constraints on a stationary container.
+        let stageHost = NSView()
+        stageHost.translatesAutoresizingMaskIntoConstraints = false
+        stage.autoresizingMask = [.width, .height]
+        stageHost.addSubview(stage)
+        stage.editor = self
         transport = VideoTransportBar(target: self)
 
         timeline = VideoTimelineView(document: editorDocument)
@@ -164,7 +170,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         divider.fillColor = VideoEditorStyle.separator
         divider.translatesAutoresizingMaskIntoConstraints = false
 
-        for view in [topBar!, inspector!, divider, stageToolbar!, stage!, transport!, gutter!, timelineScroll!] as [NSView] {
+        for view in [topBar!, inspector!, divider, stageToolbar!, stageHost, transport!, gutter!, timelineScroll!] as [NSView] {
             root.addSubview(view)
         }
         let timelineHeight = timelineScroll.heightAnchor.constraint(equalToConstant: 230)
@@ -186,10 +192,10 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
             stageToolbar.topAnchor.constraint(equalTo: topBar.bottomAnchor),
             stageToolbar.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
             stageToolbar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            stage.topAnchor.constraint(equalTo: stageToolbar.bottomAnchor),
-            stage.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
-            stage.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            stage.bottomAnchor.constraint(equalTo: transport.topAnchor),
+            stageHost.topAnchor.constraint(equalTo: stageToolbar.bottomAnchor),
+            stageHost.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            stageHost.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            stageHost.bottomAnchor.constraint(equalTo: transport.topAnchor),
 
             transport.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             transport.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -204,7 +210,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
             timelineScroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             timelineHeight,
             timelineScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 180),
-            stage.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
+            stageHost.heightAnchor.constraint(greaterThanOrEqualToConstant: 220),
         ])
 
         playback.onTime = { [weak self] t in self?.timeChanged(t) }
@@ -288,6 +294,17 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     @objc func undoAction() { stage.overlay.endTextEditing(commit: true); editorDocument.undo() }
     @objc func redoAction() { stage.overlay.endTextEditing(commit: true); editorDocument.redo() }
     @objc func togglePlayAction() { playback.togglePlay() }
+
+    @objc func toggleFullScreenPreview() {
+        if stage.isInFullScreenMode {
+            stage.exitPreview()
+            window?.makeFirstResponder(timeline)
+        } else if let screen = window?.screen {
+            stage.overlay.endTextEditing(commit: true)
+            guard window?.makeFirstResponder(timeline) == true else { return }
+            stage.enterPreview(on: screen)
+        }
+    }
 
     @objc func toggleMuteAction() {
         editorDocument.edit([.render]) { $0.muted.toggle() }
@@ -568,12 +585,22 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     func handleKeyDown(_ event: NSEvent) -> Bool {
         if let responder = window?.firstResponder as? NSTextView, responder.isEditable { return false }
         let mods = KeyboardShortcutMatcher.modifiers(in: event)
+        if (stage.isInFullScreenMode && event.keyCode == 53)
+            || KeyboardShortcutMatcher.matches(event, character: "f", modifiers: []) {
+            if !event.isARepeat { toggleFullScreenPreview() }
+            return true
+        }
         switch event.keyCode {
         case 49 where mods.isEmpty: playback.togglePlay(); return true
         case 123: mods.contains(.shift) ? seekBy(-1) : playback.step(frames: -1); return true
         case 124: mods.contains(.shift) ? seekBy(1) : playback.step(frames: 1); return true
         case 115: playback.seek(toSource: editorDocument.project.trimStart); return true
         case 119: playback.seek(toSource: editorDocument.project.trimEnd); return true
+        default: break
+        }
+        // Don't edit the hidden timeline or cancel an export from the preview.
+        guard !stage.isInFullScreenMode else { return false }
+        switch event.keyCode {
         case 51 where editorDocument.selection != nil, 117 where editorDocument.selection != nil:
             editorDocument.deleteSelection(); return true
         case 53:
@@ -599,6 +626,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func handleKeyEquivalent(_ event: NSEvent) -> Bool {
+        if stage.isInFullScreenMode { return false }
         if let responder = window?.firstResponder as? NSTextView, responder.isEditable { return false }
         // A popover's text field over the editor (e.g. a color picker's hex
         // code): ⌘C must copy the typed text, not the video.
@@ -833,7 +861,7 @@ extension VideoEditorWindowController {
                 + "texts=\(p.texts.count) censors=\(p.censors.count) speeds=\(p.speeds.count) freezes=\(p.freezes.count) "
                 + "trim=\(r(p.trimStart, p.trimEnd)) t=\(String(format: "%.2f", playback.currentSourceTime)) "
                 + "sel=\(String(describing: doc.selection)) muted=\(p.muted) canvas=\(exporter.nativeCanvasSize ?? .zero) "
-                + "undo=\(doc.canUndo) redo=\(doc.canRedo)"
+                + "undo=\(doc.canUndo) redo=\(doc.canRedo) preview=\(stage.isInFullScreenMode) playing=\(playback.isPlaying)"
         case "camera-state":
             let p = doc.project
             guard let layout = playback.planner.layout(for: p) else { return "no layout" }
@@ -865,14 +893,14 @@ extension VideoEditorWindowController {
             let chars = args.count > 1 ? args[1].replacingOccurrences(of: "SPACE", with: " ").replacingOccurrences(of: "RETURN", with: "\r").replacingOccurrences(of: "ESC", with: "\u{1b}") : ""
             var mods: NSEvent.ModifierFlags = []
             if args.count > 2 { if args[2].contains("cmd") { mods.insert(.command) }; if args[2].contains("shift") { mods.insert(.shift) } }
-            guard let window, let down = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
+            guard let window = stage.window, let down = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                 characters: chars, charactersIgnoringModifiers: chars.lowercased(), isARepeat: false, keyCode: code) else { return "no event" }
             if mods.contains(.command) { if !window.performKeyEquivalent(with: down) { window.sendEvent(down) } }
             else { window.sendEvent(down) }
             return "key \(code) responder=\(window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil")"
         case "hit":
-            guard let content = window?.contentView else { return "no content" }
+            guard let content = stage.window?.contentView else { return "no content" }
             let p = NSPoint(x: number(0), y: content.bounds.height - number(1))
             let view = content.hitTest(p)
             return "hit \(view.map { String(describing: type(of: $0)) } ?? "nil") \((view as? NSButton)?.title ?? "")"
@@ -900,7 +928,7 @@ extension VideoEditorWindowController {
     /// Synthesizes a click or drag. Follow-up events are queued before the
     /// mouse-down so controls with their own tracking loops receive them.
     private func probeMouse(at start: NSPoint, to end: NSPoint?, clicks: Int, modifiers: NSEvent.ModifierFlags) -> String {
-        guard let window, let content = window.contentView else { return "no window" }
+        guard let window = stage.window, let content = window.contentView else { return "no window" }
         func windowPoint(_ p: NSPoint) -> NSPoint { content.convert(NSPoint(x: p.x, y: content.bounds.height - p.y), to: nil) }
         func event(_ type: NSEvent.EventType, _ p: NSPoint, _ count: Int) -> NSEvent? {
             NSEvent.mouseEvent(with: type, location: windowPoint(p), modifierFlags: modifiers,
@@ -952,7 +980,7 @@ extension VideoEditorWindowController {
 
     /// Renders the window's layer tree plus the current preview frame.
     private func probeSnapshot(to url: URL) -> Bool {
-        guard let window, let content = window.contentView, let layer = content.layer else { return false }
+        guard let window = stage.window, let content = window.contentView, let layer = content.layer else { return false }
         content.layoutSubtreeIfNeeded()
         content.displayIfNeeded()
         let scale = window.backingScaleFactor
@@ -977,7 +1005,7 @@ extension VideoEditorWindowController {
                 ctx.restoreGState()
                 // Overlay handles are drawn above the video.
                 let overlay = stage.overlay
-                if let rep = overlay.bitmapImageRepForCachingDisplay(in: overlay.bounds) {
+                if !overlay.isHidden, let rep = overlay.bitmapImageRepForCachingDisplay(in: overlay.bounds) {
                     overlay.cacheDisplay(in: overlay.bounds, to: rep)
                     if let cg = rep.cgImage {
                         ctx.draw(cg, in: overlay.convert(overlay.bounds, to: content))

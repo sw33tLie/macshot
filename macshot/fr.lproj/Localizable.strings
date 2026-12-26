@@ -762,6 +762,8 @@
 "Play" = "Lire";
 "Mute" = "Couper le son";
 "Unmute" = "Rétablir le son";
+"Full-screen preview" = "Aperçu en plein écran";
+"Exit full-screen preview" = "Quitter l’aperçu en plein écran";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · suit le pointeur";

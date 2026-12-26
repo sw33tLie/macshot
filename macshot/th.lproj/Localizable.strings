@@ -762,6 +762,8 @@
 "Play" = "เล่น";
 "Mute" = "ปิดเสียง";
 "Unmute" = "เปิดเสียง";
+"Full-screen preview" = "ดูตัวอย่างแบบเต็มหน้าจอ";
+"Exit full-screen preview" = "ออกจากการดูตัวอย่างแบบเต็มหน้าจอ";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · ติดตามตัวชี้";

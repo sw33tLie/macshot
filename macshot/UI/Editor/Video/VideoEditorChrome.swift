@@ -107,6 +107,10 @@ final class VideoStageToolbar: NSView {
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        let preview = VideoIconButton(symbol: "arrow.up.left.and.arrow.down.right", size: 14,
+                                      tooltip: L("Full-screen preview") + " (F)", target: target,
+                                      action: #selector(VideoEditorWindowController.toggleFullScreenPreview))
+        addSubview(preview)
         cropButton.heightAnchor.constraint(equalToConstant: 26).isActive = true
         resetCropButton.heightAnchor.constraint(equalToConstant: 26).isActive = true
         resetCropButton.isHidden = true
@@ -114,6 +118,10 @@ final class VideoStageToolbar: NSView {
             heightAnchor.constraint(equalToConstant: 44),
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            preview.widthAnchor.constraint(equalToConstant: 30),
+            preview.heightAnchor.constraint(equalToConstant: 28),
+            preview.centerYAnchor.constraint(equalTo: centerYAnchor),
+            preview.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
         ])
     }
 
@@ -135,6 +143,14 @@ extension NSBox {
         box.widthAnchor.constraint(equalToConstant: 1).isActive = true
         box.heightAnchor.constraint(equalToConstant: 18).isActive = true
         return box
+    }
+}
+
+extension VideoIconButton {
+    func setPlaying(_ playing: Bool, size: CGFloat) {
+        image = VideoEditorStyle.symbol(playing ? "pause.fill" : "play.fill", size: size)
+        toolTip = playing ? L("Pause") : L("Play")
+        setAccessibilityLabel(toolTip)
     }
 }
 
@@ -222,9 +238,7 @@ final class VideoTransportBar: NSView {
     }
 
     func setPlaying(_ playing: Bool) {
-        playButton.image = VideoEditorStyle.symbol(playing ? "pause.fill" : "play.fill", size: 16)
-        playButton.toolTip = playing ? L("Pause") : L("Play")
-        playButton.setAccessibilityLabel(playButton.toolTip)
+        playButton.setPlaying(playing, size: 16)
     }
 
     func setMuted(_ muted: Bool) {
