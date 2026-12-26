@@ -285,6 +285,30 @@ struct FloatingThumbnailStackPlan: Equatable {
     }
 }
 
+/// A capture must exclude panels that were visible at the hotkey and hold
+/// back any new ones until the overlays close, even if the stack began empty.
+final class ThumbnailCapture {
+    let excludedWindowIDs: Set<CGWindowID>
+    private var presentations: [() -> Void] = []
+
+    init(windowNumbers: [Int?]) {
+        excludedWindowIDs = Set(windowNumbers.compactMap { number in
+            guard let number, number > 0 else { return nil }
+            return CGWindowID(exactly: number)
+        })
+    }
+
+    func deferPresentation(_ present: @escaping () -> Void) {
+        presentations.append(present)
+    }
+
+    func presentDeferredThumbnails() {
+        let pending = presentations
+        presentations.removeAll()
+        for present in pending { present() }
+    }
+}
+
 enum FloatingThumbnailCorner: String {
     case bottomRight
     case bottomLeft
@@ -396,6 +420,9 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
             defer: false
         )
         panel.level = .floating
+        // CGWindowListCreateImage skips non-shareable windows on the legacy
+        // capture path. ScreenCaptureKit needs an explicit filter as well.
+        panel.sharingType = .none
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -563,10 +590,9 @@ class FloatingThumbnailController: NSObject, NSDraggingSource, QLPreviewPanelDat
 
     var windowFrame: NSRect { targetFrame }
 
-    /// The CGWindowID of the thumbnail panel, used for ScreenCaptureKit exclusion.
-    var windowNumber: CGWindowID? {
-        guard let w = window else { return nil }
-        return CGWindowID(w.windowNumber)
+    var visibleWindowNumber: Int? {
+        guard let window, window.isVisible else { return nil }
+        return window.windowNumber
     }
 
     func hideWindow() { window?.orderOut(nil) }

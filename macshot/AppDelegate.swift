@@ -203,6 +203,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     private let hasUsedMacshotBefore = PermissionOnboardingController.isReturningUser()
     private var pinControllers: [PinWindowController] = []
     private var thumbnailControllers: [FloatingThumbnailController] = []
+    private var thumbnailCapture: ThumbnailCapture?
     private var ocrController: OCRResultController?
     private var historyMenu: NSMenu?
     private var historyOverlayController: HistoryOverlayController?
@@ -1437,8 +1438,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
             stashBackgroundWindows()
         }
 
-        // Hide floating thumbnails so they don't appear in the captured image.
+        // Snapshot the IDs before ordering panels out. WindowServer may still
+        // be compositing them when the next screenshot starts.
         measureCaptureTiming("hide thumbnails before capture") {
+            thumbnailCapture = ThumbnailCapture(windowNumbers: thumbnailControllers.map(\.visibleWindowNumber))
             for tc in thumbnailControllers { tc.hideWindow() }
         }
 
@@ -1456,7 +1459,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
 
     private func showPreCaptureCountdown(seconds: Int) {
         // No display to show a countdown on (all asleep, or headless).
-        guard let screen = NSScreen.preferred else { return }
+        guard let screen = NSScreen.preferred else {
+            cancelPreCaptureCountdown()
+            return
+        }
         let size = NSSize(width: 140, height: 140)
         let origin = NSPoint(
             x: screen.frame.midX - size.width / 2,
@@ -1525,6 +1531,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         delayCountdownWindow = nil
         removeDelayEscMonitors()
         isCapturing = false
+        restoreThumbnails()
         pendingRecordMode = false
         pendingFullScreen = false
         pendingFullScreenRecord = false
@@ -1612,12 +1619,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         // toggle even for the enlarged shake-to-find / accessibility cursor,
         // which CGWindowListCreateImage cannot exclude (the cursor is a
         // WindowServer layer, not a window). On macOS 26+, use the rect-based
-        // screenshot API to avoid SCShareableContent enumeration in the hot
-        // path. Older SCK fallback still fetches fresh shareable content so
-        // transient UI (menus, Spotlight) is preserved. If SCK fails or can't
+        // screenshot API when no thumbnails need filtering. The content-filter
+        // path fetches fresh shareable content to preserve transient UI
+        // (menus, Spotlight). If SCK fails or can't
         // cover every display, fall back to the synchronous CGWindowListCreateImage
         // path (which manually composites the cursor from the prebuilt context).
         let progressive = ProgressiveOverlayState()
+        let excludedWindowIDs = thumbnailCapture?.excludedWindowIDs ?? []
         Task { [weak self] in
             trace?.mark("background screenshot begin")
             var captures: [ScreenCapture]? = nil
@@ -1625,6 +1633,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
                 // Install each display's overlay as soon as its own capture
                 // lands, cursor display first, instead of waiting for all of them.
                 captures = await ScreenCaptureManager.captureAllScreensImmediatelySCK(
+                    excludingWindowIDs: excludedWindowIDs,
                     priorityScreen: mouseScreen,
                     timing: { label in trace?.mark(label) },
                     onCapture: { capture in
@@ -1876,7 +1885,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         isCapturing = false
         // Restore hidden thumbnails
         measureCaptureTiming("restore thumbnails") {
-            for tc in thumbnailControllers { tc.showWindow() }
+            restoreThumbnails()
         }
         if refocusPreviousApp {
             // Restore AFTER another app takes focus so the stashed windows
@@ -2049,9 +2058,25 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
         alert.runModal()
     }
 
+    private func restoreThumbnails() {
+        guard let capture = thumbnailCapture else { return }
+        thumbnailCapture = nil
+        for tc in thumbnailControllers { tc.showWindow() }
+        capture.presentDeferredThumbnails()
+    }
+
     func showFloatingThumbnail(image: NSImage, annotationData: CaptureAnnotationData? = nil, historyEntryID: String? = nil) {
         let enabled = UserDefaults.standard.object(forKey: "showFloatingThumbnail") as? Bool ?? true
         guard enabled else { return }
+
+        // overlayDidConfirm posts this to the next run loop. Another hotkey
+        // can start a capture before this panel has a window ID to exclude.
+        if let thumbnailCapture {
+            thumbnailCapture.deferPresentation { [weak self] in
+                self?.showFloatingThumbnail(image: image, annotationData: annotationData, historyEntryID: historyEntryID)
+            }
+            return
+        }
 
         // The editor re-shows its capture on Done/Copy/Save. If that capture's
         // preview is still in the stack (kept or waiting while editing), update
@@ -2285,6 +2310,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
     /// off-screen ("return after editor closes") goes back on top of the stack.
     private func thumbnailEditorDidClose(_ controller: FloatingThumbnailController) {
         guard thumbnailControllers.contains(where: { $0 === controller }) else { return }
+        if let thumbnailCapture {
+            thumbnailCapture.deferPresentation { [weak self, weak controller] in
+                if let controller { self?.thumbnailEditorDidClose(controller) }
+            }
+            return
+        }
         // Only reposition when this close actually brings the preview back;
         // another editor opened from it may still be open.
         guard controller.returnsToStackOnNextEditorClose, let screen = NSScreen.preferred else {
