@@ -764,6 +764,8 @@
 "Play" = "Възпроизвеждане";
 "Mute" = "Заглушаване";
 "Unmute" = "Включване на звука";
+"Full-screen preview" = "Преглед на цял екран";
+"Exit full-screen preview" = "Изход от прегледа на цял екран";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · следва показалеца";

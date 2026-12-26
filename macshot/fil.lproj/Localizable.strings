@@ -764,6 +764,8 @@
 "Play" = "I-play";
 "Mute" = "I-mute";
 "Unmute" = "I-unmute";
+"Full-screen preview" = "Preview sa buong screen";
+"Exit full-screen preview" = "Lumabas sa preview sa buong screen";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · sumusunod sa pointer";

@@ -5,21 +5,23 @@ import AppKit
 /// direct-manipulation overlay for zoom windows, text boxes, blur regions
 /// and cropping.
 final class VideoStageView: NSView {
+    weak var editor: VideoEditorWindowController?
     private let document: VideoEditorDocument
     private let playback: VideoEditorPlayback
     private let canvasView = NSView()
     private let playerLayer: AVPlayerLayer
     let overlay: VideoStageOverlay
     private var observerID: UUID?
-    private var lastCanvasAspect: CGFloat = 0
+    private var previewControls: NSStackView?
+    private weak var previewPlayButton: VideoIconButton?
+    private var previewTracking: NSTrackingArea?
+    private var hideControlsTimer: Timer?
 
     /// Crop editing mode shows the full recording and a crop box.
     var isCropping = false {
         didSet {
             guard isCropping != oldValue else { return }
-            var options = playback.options
-            options.showUncropped = isCropping
-            playback.options = options
+            updateEditingAids()
             overlay.mode = isCropping ? .crop : .selection
             needsLayout = true
         }
@@ -51,29 +53,30 @@ final class VideoStageView: NSView {
             if change.contains(.render) || change.contains(.selection) || change.contains(.segments) {
                 self.needsLayout = true
                 self.overlay.needsDisplay = true
-                self.updateCameraSuspension()
+                self.updateEditingAids()
             }
         }
-        updateCameraSuspension()
+        updateEditingAids()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     func tearDown() {
+        exitPreview()
         if let observerID { document.removeObserver(observerID) }
         overlay.endTextEditing(commit: true)
     }
 
     /// Canvas aspect for the current mode (uncropped while cropping).
     var layoutForDisplay: VideoSceneLayout? {
-        playback.planner.layout(for: document.project, showUncropped: isCropping)
+        playback.planner.layout(for: document.project, showUncropped: playback.options.showUncropped)
     }
 
     override func layout() {
         super.layout()
         guard let layout = layoutForDisplay else { return }
         let canvas = layout.canvasSize
-        let inset: CGFloat = 28
+        let inset: CGFloat = isInFullScreenMode ? 0 : 28
         let available = bounds.insetBy(dx: inset, dy: inset)
         guard available.width > 10, available.height > 10, canvas.width > 0 else { return }
         let fit = min(available.width / canvas.width, available.height / canvas.height)
@@ -97,25 +100,35 @@ final class VideoStageView: NSView {
     var isPlaying = false {
         didSet {
             guard isPlaying != oldValue else { return }
-            updateCameraSuspension()
+            updateEditingAids()
+            previewPlayButton?.setPlaying(isPlaying, size: 14)
             overlay.needsDisplay = true
         }
     }
 
     /// Paused spatial edits show the whole canvas: the camera would move the
     /// content out from under the handles.
-    private func updateCameraSuspension() {
+    static func editingAids(selection: VideoSelection?, isPlaying: Bool, isCropping: Bool,
+                            isFullScreen: Bool) -> (showUncropped: Bool, suspendCamera: Bool) {
+        // Preview the actual edit even when paused. Keep the user's crop
+        // mode and selection intact for the return to the timeline.
+        if isFullScreen { return (false, false) }
         let spatial: Bool
-        switch document.selection {
+        switch selection {
         case .zoom?, .censor?, .text?: spatial = true
         default: spatial = false
         }
-        let suspend = (spatial && !isPlaying) || isCropping
-        if playback.options.suspendCamera != suspend {
-            var options = playback.options
-            options.suspendCamera = suspend
-            playback.options = options
-        }
+        return (isCropping, (spatial && !isPlaying) || isCropping)
+    }
+
+    private func updateEditingAids() {
+        let aids = Self.editingAids(selection: document.selection, isPlaying: isPlaying,
+                                    isCropping: isCropping, isFullScreen: isInFullScreenMode)
+        var options = playback.options
+        guard options.suspendCamera != aids.suspendCamera || options.showUncropped != aids.showUncropped else { return }
+        options.suspendCamera = aids.suspendCamera
+        options.showUncropped = aids.showUncropped
+        playback.options = options
     }
 
     /// Canvas rect within the overlay's coordinate space.
@@ -124,11 +137,103 @@ final class VideoStageView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if isInFullScreenMode {
+            playback.togglePlay()
+            revealPreviewControls()
+            return
+        }
         // While playing, a click pauses: editing happens on a still frame.
         if isPlaying, !isCropping { playback.pause(); return }
         // Clicking the empty stage clears the selection.
         overlay.endTextEditing(commit: true)
         if !isCropping { document.select(nil) }
+    }
+
+    // MARK: Full-screen preview
+
+    func enterPreview(on screen: NSScreen) {
+        let presentation: NSApplication.PresentationOptions = [.autoHideDock, .autoHideMenuBar]
+        guard !isInFullScreenMode, enterFullScreenMode(screen, withOptions: [
+            .fullScreenModeAllScreens: false,
+            .fullScreenModeApplicationPresentationOptions: presentation.rawValue,
+        ]) else { return }
+        overlay.isHidden = true
+        layer?.backgroundColor = NSColor.black.cgColor
+        canvasView.layer?.cornerRadius = 0
+        updateEditingAids()
+        needsLayout = true
+        window?.makeFirstResponder(self)
+
+        let play = VideoIconButton(symbol: "play.fill", tooltip: L("Play"), target: editor,
+                                   action: #selector(VideoEditorWindowController.togglePlayAction))
+        let exit = VideoIconButton(symbol: "arrow.down.right.and.arrow.up.left",
+                                   tooltip: L("Exit full-screen preview") + " (Esc)",
+                                   target: editor, action: #selector(VideoEditorWindowController.toggleFullScreenPreview))
+        let controls = NSStackView(views: [play, exit])
+        controls.edgeInsets = NSEdgeInsets(top: 4, left: 6, bottom: 4, right: 6)
+        controls.wantsLayer = true
+        controls.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.75).cgColor
+        controls.layer?.cornerRadius = 12
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(controls)
+        for button in [play, exit] {
+            button.widthAnchor.constraint(equalToConstant: 36).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            controls.centerXAnchor.constraint(equalTo: centerXAnchor),
+            controls.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -24),
+        ])
+        previewControls = controls
+        previewPlayButton = play
+        play.setPlaying(isPlaying, size: 14)
+        let tracking = NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect],
+                                      owner: self, userInfo: nil)
+        addTrackingArea(tracking)
+        previewTracking = tracking
+        revealPreviewControls()
+    }
+
+    func exitPreview() {
+        guard isInFullScreenMode else { return }
+        hideControlsTimer?.invalidate()
+        if let previewTracking { removeTrackingArea(previewTracking) }
+        previewTracking = nil
+        previewControls?.removeFromSuperview()
+        previewControls = nil
+        exitFullScreenMode(options: nil)
+        overlay.isHidden = false
+        layer?.backgroundColor = VideoEditorStyle.stage.cgColor
+        canvasView.layer?.cornerRadius = 3
+        updateEditingAids()
+        needsLayout = true
+    }
+
+    override var acceptsFirstResponder: Bool { isInFullScreenMode }
+
+    override func keyDown(with event: NSEvent) {
+        if isInFullScreenMode, editor?.handleKeyDown(event) == true { return }
+        super.keyDown(with: event)
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        if isInFullScreenMode { revealPreviewControls() }
+        else { super.mouseMoved(with: event) }
+    }
+
+    private func revealPreviewControls() {
+        previewControls?.isHidden = false
+        if let timer = hideControlsTimer, timer.isValid {
+            timer.fireDate = Date(timeIntervalSinceNow: 2)
+            return
+        }
+        hideControlsTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let controls = self.previewControls, let window = self.window else { return }
+                let point = self.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+                if !controls.frame.contains(point) { controls.isHidden = true }
+            }
+        }
     }
 }
 
@@ -275,7 +380,7 @@ final class VideoStageOverlay: NSView {
     private var hidesForPlayback: Bool { mode == .selection && stage?.isPlaying == true }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        if hidesForPlayback { return nil }
+        if isHidden || hidesForPlayback { return nil }
         let local = convert(point, from: superview)
         if let textEditorScroll, textEditorScroll.frame.contains(local) { return super.hitTest(point) }
         guard let (rect, _, _) = currentRect() else { return nil }

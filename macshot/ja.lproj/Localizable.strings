@@ -762,6 +762,8 @@
 "Play" = "再生";
 "Mute" = "ミュート";
 "Unmute" = "ミュート解除";
+"Full-screen preview" = "フルスクリーンプレビュー";
+"Exit full-screen preview" = "フルスクリーンプレビューを終了";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · ポインタに追従";

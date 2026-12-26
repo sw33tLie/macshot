@@ -764,6 +764,8 @@
 "Play" = "Відтворити";
 "Mute" = "Вимкнути звук";
 "Unmute" = "Увімкнути звук";
+"Full-screen preview" = "Попередній перегляд на весь екран";
+"Exit full-screen preview" = "Вийти з повноекранного перегляду";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · слідує за вказівником";

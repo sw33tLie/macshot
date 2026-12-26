@@ -764,6 +764,8 @@
 "Play" = "Mainkan";
 "Mute" = "Senyapkan";
 "Unmute" = "Nyahsenyap";
+"Full-screen preview" = "Pratonton skrin penuh";
+"Exit full-screen preview" = "Keluar daripada pratonton skrin penuh";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · ikut penuding";

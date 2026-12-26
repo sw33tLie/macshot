@@ -764,6 +764,8 @@
 "Play" = "재생";
 "Mute" = "음소거";
 "Unmute" = "음소거 해제";
+"Full-screen preview" = "전체 화면 미리보기";
+"Exit full-screen preview" = "전체 화면 미리보기 종료";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · 포인터 따라가기";

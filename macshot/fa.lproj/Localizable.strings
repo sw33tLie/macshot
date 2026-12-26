@@ -766,6 +766,8 @@
 "Play" = "پخش";
 "Mute" = "بی‌صدا کردن";
 "Unmute" = "فعال کردن صدا";
+"Full-screen preview" = "پیش‌نمایش تمام‌صفحه";
+"Exit full-screen preview" = "خروج از پیش‌نمایش تمام‌صفحه";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · دنبال‌کردن نشانگر";

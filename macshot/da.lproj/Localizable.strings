@@ -760,6 +760,8 @@
 "Play" = "Afspil";
 "Mute" = "Slå lyden fra";
 "Unmute" = "Slå lyden til";
+"Full-screen preview" = "Forhåndsvisning på fuld skærm";
+"Exit full-screen preview" = "Afslut forhåndsvisning på fuld skærm";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · følger markøren";

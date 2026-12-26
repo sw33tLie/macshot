@@ -766,6 +766,8 @@
 "Play" = "चलाएँ";
 "Mute" = "म्यूट करें";
 "Unmute" = "अनम्यूट करें";
+"Full-screen preview" = "पूरी स्क्रीन पर पूर्वावलोकन";
+"Exit full-screen preview" = "पूरी स्क्रीन के पूर्वावलोकन से बाहर निकलें";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · पॉइंटर का अनुसरण";

@@ -766,6 +766,8 @@
 "Play" = "Reprodueix";
 "Mute" = "Silencia";
 "Unmute" = "Activa el so";
+"Full-screen preview" = "Previsualització a pantalla completa";
+"Exit full-screen preview" = "Surt de la previsualització a pantalla completa";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · segueix el punter";

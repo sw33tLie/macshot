@@ -764,6 +764,8 @@
 "Play" = "播放";
 "Mute" = "静音";
 "Unmute" = "取消静音";
+"Full-screen preview" = "全屏预览";
+"Exit full-screen preview" = "退出全屏预览";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · 跟随指针";

@@ -766,6 +766,8 @@
 "Play" = "הפעל";
 "Mute" = "השתק";
 "Unmute" = "בטל השתקה";
+"Full-screen preview" = "תצוגה מקדימה במסך מלא";
+"Exit full-screen preview" = "יציאה מתצוגה מקדימה במסך מלא";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · עוקב אחר הסמן";

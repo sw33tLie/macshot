@@ -766,6 +766,8 @@
 "Play" = "চালান";
 "Mute" = "শব্দ বন্ধ করুন";
 "Unmute" = "শব্দ চালু করুন";
+"Full-screen preview" = "পূর্ণ স্ক্রিনে প্রিভিউ";
+"Exit full-screen preview" = "পূর্ণ স্ক্রিনের প্রিভিউ থেকে বের হন";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · পয়েন্টার অনুসরণ করে";

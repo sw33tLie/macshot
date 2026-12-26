@@ -760,6 +760,8 @@
 "Play" = "Spela upp";
 "Mute" = "Stäng av ljud";
 "Unmute" = "Slå på ljud";
+"Full-screen preview" = "Förhandsvisning i helskärmsläge";
+"Exit full-screen preview" = "Avsluta förhandsvisning i helskärmsläge";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · följer pekaren";

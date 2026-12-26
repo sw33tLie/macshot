@@ -762,6 +762,8 @@
 "Play" = "Phát";
 "Mute" = "Tắt tiếng";
 "Unmute" = "Bật tiếng";
+"Full-screen preview" = "Xem trước toàn màn hình";
+"Exit full-screen preview" = "Thoát chế độ xem trước toàn màn hình";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · theo con trỏ";

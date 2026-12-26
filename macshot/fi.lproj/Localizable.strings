@@ -760,6 +760,8 @@
 "Play" = "Toista";
 "Mute" = "Mykistä";
 "Unmute" = "Poista mykistys";
+"Full-screen preview" = "Koko näytön esikatselu";
+"Exit full-screen preview" = "Poistu koko näytön esikatselusta";
 
 /* Video editor (Studio) */
 "%.1f× · follows pointer" = "%.1f× · seuraa osoitinta";
