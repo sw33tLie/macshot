@@ -124,41 +124,38 @@ class ScreenCaptureManager {
     /// `showsCursor` is false, so the "Capture mouse cursor" toggle is honored
     /// for the enlarged cursor too.
     ///
-    /// On macOS 26+, first uses the rect-based screenshot API. That avoids
-    /// enumerating SCShareableContent in the hot path, while still freezing
-    /// trigger-time pixels before the overlay is ordered front. If that fails,
-    /// falls back to the older content-filter path, which fetches fresh
-    /// shareable content so transient UI present at hotkey time — open menus,
-    /// Spotlight/Raycast panels — is in the window list and gets captured.
+    /// On macOS 26+, the rect API avoids enumerating SCShareableContent when
+    /// there are no panels to exclude. Otherwise use the filter overload in
+    /// the same pointer-first loop. Both paths can fall back to captureImage.
     /// Returns nil on any failure so the caller can fall back to the synchronous
     /// CGWindowListCreateImage path.
     @available(macOS 14.0, *)
     static func captureAllScreensImmediatelySCK(
+        excludingWindowIDs: Set<CGWindowID>,
         priorityScreen: NSScreen? = nil,
         timing: (@Sendable (String) -> Void)? = nil,
         onCapture: ((ScreenCapture) -> Void)? = nil
     ) async -> [ScreenCapture]? {
         let showsCursor = UserDefaults.standard.bool(forKey: "captureCursor")
-        if #available(macOS 26.0, *) {
-            if let captures = await captureAllScreensImmediatelySCKRect(
-                showsCursor: showsCursor,
-                priorityScreen: priorityScreen,
-                timing: timing,
-                onCapture: onCapture
-            ) {
-                return captures
-            }
+        if #available(macOS 26.0, *), excludingWindowIDs.isEmpty,
+           let captures = await captureAllScreensImmediatelySCK26(
+               showsCursor: showsCursor, priorityScreen: priorityScreen,
+               timing: timing, onCapture: onCapture) {
+            return captures
         }
 
+        // A recently created preview won't be in the prewarmed cache, and
+        // orderOut may already have removed it from the on-screen list.
         timing?("SCK immediate: shareable content begin")
         guard
             let content = try? await SCShareableContent.excludingDesktopWindows(
-                false, onScreenWindowsOnly: true)
+                false, onScreenWindowsOnly: excludingWindowIDs.isEmpty)
         else {
             timing?("SCK immediate: shareable content failed — fallback")
             return nil
         }
         timing?("SCK immediate: shareable content end displays=\(content.displays.count) windows=\(content.windows.count)")
+        let excludedWindows = content.windows.filter { excludingWindowIDs.contains($0.windowID) }
 
         let screens = NSScreen.screens
         var pairs: [(SCDisplay, NSScreen)] = []
@@ -177,16 +174,26 @@ class ScreenCaptureManager {
             return nil
         }
 
+        if #available(macOS 26.0, *), !excludingWindowIDs.isEmpty {
+            var filters: [CGDirectDisplayID: SCContentFilter] = [:]
+            for (display, _) in pairs {
+                filters[display.displayID] = SCContentFilter(display: display, excludingWindows: excludedWindows)
+            }
+            if let captures = await captureAllScreensImmediatelySCK26(
+                showsCursor: showsCursor, filters: filters, priorityScreen: priorityScreen,
+                timing: timing, onCapture: onCapture) {
+                return captures
+            }
+        }
+
         let captures = await withTaskGroup(
             of: ScreenCapture?.self, returning: [ScreenCapture].self
         ) { group in
             for (index, pair) in pairs.enumerated() {
                 let (display, screen) = pair
                 group.addTask {
-                    // Capture the whole display, excluding nothing: transient UI
-                    // must be preserved. The cursor is controlled by showsCursor,
-                    // not by the window list.
-                    let filter = SCContentFilter(display: display, excludingWindows: [])
+                    // Exclude only the previews, keeping pins, menus and launchers.
+                    let filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
                     let config = SCStreamConfiguration()
                     let scale = Int(screen.backingScaleFactor)
                     config.width = display.width * scale
@@ -220,8 +227,9 @@ class ScreenCaptureManager {
     }
 
     @available(macOS 26.0, *)
-    private static func captureAllScreensImmediatelySCKRect(
+    private static func captureAllScreensImmediatelySCK26(
         showsCursor: Bool,
+        filters: [CGDirectDisplayID: SCContentFilter]? = nil,
         priorityScreen: NSScreen? = nil,
         timing: (@Sendable (String) -> Void)? = nil,
         onCapture: ((ScreenCapture) -> Void)? = nil
@@ -232,7 +240,8 @@ class ScreenCaptureManager {
             return nil
         }
 
-        timing?("SCK rect immediate: begin screens=\(screens.count)")
+        let mode = filters == nil ? "rect" : "filtered"
+        timing?("SCK \(mode) immediate: begin screens=\(screens.count)")
         // SCScreenshotManager.captureScreenshot(rect:) takes CoreGraphics display
         // space: origin at the TOP-left of the primary display, y down. NSScreen
         // frames are AppKit space: origin at the BOTTOM-left of the primary, y up.
@@ -253,7 +262,7 @@ class ScreenCaptureManager {
            let hit = order.firstIndex(where: { $0.element === priority }), hit != 0 {
             let entry = order.remove(at: hit)
             order.insert(entry, at: 0)
-            timing?("SCK rect: prioritised cursor display index=\(entry.offset)")
+            timing?("SCK \(mode): prioritised cursor display index=\(entry.offset)")
         }
         var captures: [ScreenCapture] = []
         for (index, screen) in order {
@@ -272,24 +281,32 @@ class ScreenCaptureManager {
             config.ignoreShadows = false
             config.displayIntent = .local
             config.dynamicRange = .sdr
-            timing?("SCK rect capture begin screen=\(index) rect=\(Int(rect.origin.x)),\(Int(rect.origin.y)) \(Int(rect.width))x\(Int(rect.height))")
-            let result = await captureScreenshotOutput(rect: rect, configuration: config)
+            // A display change must never silently switch a filtered capture
+            // to the unfiltered rect API.
+            var filter: SCContentFilter?
+            if let filters {
+                guard let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+                      let match = filters[displayID] else { return nil }
+                filter = match
+            }
+            timing?("SCK \(mode) capture begin screen=\(index) rect=\(Int(rect.origin.x)),\(Int(rect.origin.y)) \(Int(rect.width))x\(Int(rect.height))")
+            let result = await captureScreenshotOutput(rect: rect, filter: filter, configuration: config)
             guard
                 result.error == nil,
                 let output = result.output,
                 let image = output.sdrImage ?? output.hdrImage
             else {
                 let reason = result.error?.localizedDescription ?? "no image returned"
-                timing?("SCK rect capture failed screen=\(index) error=\(reason)")
+                timing?("SCK \(mode) capture failed screen=\(index) error=\(reason)")
                 continue
             }
-            timing?("SCK rect capture end screen=\(index) pixels=\(image.width)x\(image.height)")
+            timing?("SCK \(mode) capture end screen=\(index) pixels=\(image.width)x\(image.height)")
             // On some setups (macOS 27, closed-lid MacBook, two 5K displays at
             // 2x) the main display comes back as a full-size buffer with only
             // the 1x content painted top-left. The content-filter path
             // captures it correctly.
             if isUnderPaintedCapture(image) {
-                timing?("SCK rect capture under-painted screen=\(index) pixels=\(image.width)x\(image.height), fallback")
+                timing?("SCK \(mode) capture under-painted screen=\(index) pixels=\(image.width)x\(image.height), fallback")
                 return nil
             }
             let capture = ScreenCapture(screen: screen, image: image)
@@ -298,11 +315,11 @@ class ScreenCaptureManager {
         }
 
         guard captures.count == screens.count else {
-            timing?("SCK rect immediate: partial captures \(captures.count)/\(screens.count) — fallback")
+            timing?("SCK \(mode) immediate: partial captures \(captures.count)/\(screens.count) — fallback")
             return nil
         }
 
-        timing?("SCK rect immediate: end")
+        timing?("SCK \(mode) immediate: end")
         return captures
     }
 
@@ -342,13 +359,18 @@ class ScreenCaptureManager {
     @available(macOS 26.0, *)
     private static func captureScreenshotOutput(
         rect: CGRect,
+        filter: SCContentFilter?,
         configuration: SCScreenshotConfiguration
     ) async -> (output: SCScreenshotOutput?, error: Error?) {
         await withCheckedContinuation { continuation in
-            SCScreenshotManager.captureScreenshot(rect: rect, configuration: configuration) {
-                output,
-                error in
+            let completion: @Sendable (SCScreenshotOutput?, Error?) -> Void = { output, error in
                 continuation.resume(returning: (output, error))
+            }
+            if let filter {
+                SCScreenshotManager.captureScreenshot(
+                    contentFilter: filter, configuration: configuration, completionHandler: completion)
+            } else {
+                SCScreenshotManager.captureScreenshot(rect: rect, configuration: configuration, completionHandler: completion)
             }
         }
     }
