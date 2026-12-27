@@ -1,9 +1,10 @@
 import AppKit
 
-/// Download, import, or remove the local Base Whisper model.
+/// Download, import, or remove the Whisper model selected in the inspector.
 /// The offline build has no download button.
 final class WhisperModelWindowController: NSWindowController {
-    private let store = WhisperCaptionModelStore.shared
+    private var store = WhisperCaptionModelStore.selected
+    private var selectionObserver: NSObjectProtocol?
     private let statusLabel = VideoEditorStyle.label("", size: 13, weight: .semibold)
     private let detailLabel = VideoEditorStyle.label("", size: 11.5, color: VideoEditorStyle.textSecondary)
     private let progress = NSProgressIndicator()
@@ -19,15 +20,21 @@ final class WhisperModelWindowController: NSWindowController {
         window.title = L("Whisper Model")
         self.init(window: window)
         build()
-        store.onProgress = { [weak self] phase in
-            self?.apply(phase)
+        selectionObserver = NotificationCenter.default.addObserver(forName: .whisperCaptionModelDidChange, object: nil,
+                                                                   queue: .main) { [weak self] _ in
+            self?.bindToSelection()
         }
-        refresh()
+        bindToSelection()
+    }
+
+    deinit {
+        if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) }
+        store.onProgress = nil
     }
 
     func show(relativeTo parent: NSWindow?) {
         guard let window else { return }
-        refresh()
+        bindToSelection()
         if let parent {
             window.center()
             let origin = parent.frame.origin
@@ -91,7 +98,18 @@ final class WhisperModelWindowController: NSWindowController {
         ])
     }
 
-    private func refresh() { apply(store.phase) }
+    /// Follows the inspector's model. A download already running on the other model keeps going.
+    private func bindToSelection() {
+        let next = WhisperCaptionModelStore.selected
+        if next !== store {
+            store.onProgress = nil
+            store = next
+        }
+        store.onProgress = { [weak self] phase in
+            self?.apply(phase)
+        }
+        apply(store.phase)
+    }
 
     private func apply(_ phase: WhisperCaptionModelStore.Phase) {
         let installed = store.isInstalled
@@ -101,11 +119,14 @@ final class WhisperModelWindowController: NSWindowController {
             working = false
             progress.isHidden = true
             statusLabel.stringValue = installed ? L("Installed") : L("Not installed")
+            let name = L(store.displayName)
             detailLabel.stringValue = installed
-                ? L("Base multilingual model. Captions stay on this Mac.")
-                : L("Import the Base model folder. Nothing is downloaded for you.")
+                ? String(format: L("%@ multilingual model. Captions stay on this Mac."), name)
+                : String(format: L("Import the %@ model folder. Nothing is downloaded for you."), name)
             #if !OFFLINE
-            if !installed { detailLabel.stringValue = L("Download the Base model, or import a folder you already have.") }
+            if !installed {
+                detailLabel.stringValue = String(format: L("Download the %@ model, or import a folder you already have."), name)
+            }
             #endif
         case .working(let kind, let fraction):
             working = true
@@ -132,32 +153,41 @@ final class WhisperModelWindowController: NSWindowController {
 
     @objc private func download() {
         #if !OFFLINE
+        let store = store
         Task { [weak self] in
-            do { try await self?.store.download() }
-            catch is CancellationError { self?.apply(.idle) }
-            catch let error as WhisperCaptionModelError where error == .cancelled { self?.apply(.idle) }
-            catch { self?.apply(.failed(error.localizedDescription)) }
+            do { try await store.download() }
+            catch { self?.finish(store, error) }
         }
         #endif
     }
 
     @objc private func importFolder() {
         guard let window else { return }
+        let store = store
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = false
         panel.prompt = L("Import")
-        panel.message = L("Choose the Base model folder.")
+        panel.message = String(format: L("Choose the %@ model folder."), L(store.displayName))
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
             let accessing = url.startAccessingSecurityScopedResource()
             Task {
                 defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-                do { try await self.store.importFolder(url) }
-                catch let error as WhisperCaptionModelError where error == .cancelled { self.apply(.idle) }
-                catch { self.apply(.failed(error.localizedDescription)) }
+                do { try await store.importFolder(url) }
+                catch { self.finish(store, error) }
             }
+        }
+    }
+
+    /// Ignore a finished job once the window is showing the other model.
+    private func finish(_ store: WhisperCaptionModelStore, _ error: Error) {
+        guard self.store === store else { return }
+        if error is CancellationError || (error as? WhisperCaptionModelError) == .cancelled {
+            apply(.idle)
+        } else {
+            apply(.failed(error.localizedDescription))
         }
     }
 

@@ -35,6 +35,7 @@ struct CaptionTranscriptionAvailability: Equatable, Sendable {
 enum CaptionTranscriptionSettings {
     static let engineKey = "captionTranscriptionEngine"
     static let languageKey = "captionWhisperLanguage"
+    static let modelKey = "captionWhisperModel"
 
     static func engine(defaults: UserDefaults = .standard,
                        availability: CaptionTranscriptionAvailability = .current) -> CaptionTranscriptionEngine {
@@ -60,9 +61,21 @@ enum CaptionTranscriptionSettings {
             defaults.removeObject(forKey: languageKey)
         }
     }
+
+    /// The installed model a new transcription will use. Unknown values are Base.
+    static func modelID(defaults: UserDefaults = .standard) -> String {
+        WhisperCaptionModel.matching(defaults.string(forKey: modelKey)).id
+    }
+
+    static func setModelID(_ id: String, defaults: UserDefaults = .standard) {
+        defaults.set(WhisperCaptionModel.matching(id).id, forKey: modelKey)
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .whisperCaptionModelDidChange, object: nil)
+        }
+    }
 }
 
-/// Languages the Base Whisper model can be forced to. Automatic is the absence of a code.
+/// Languages either multilingual Whisper model can be forced to. Automatic is the absence of a code.
 enum WhisperCaptionLanguage {
     struct Choice: Equatable, Sendable {
         var code: String

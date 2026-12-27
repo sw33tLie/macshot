@@ -11,7 +11,7 @@ enum WhisperCaptionTranscriber {
 
     enum Failure: LocalizedError {
         case unavailable
-        case modelMissing
+        case modelMissing(String)
         case modelRejected(String)
         case helperMissing
         case helperFailed(String)
@@ -22,8 +22,8 @@ enum WhisperCaptionTranscriber {
             switch self {
             case .unavailable:
                 return L("Whisper is only available on Apple Silicon Macs running macOS 13 or later.")
-            case .modelMissing:
-                return L("Download or import the Base model before generating Whisper captions.")
+            case .modelMissing(let name):
+                return String(format: L("Download or import the %@ model before generating Whisper captions."), L(name))
             case .modelRejected:
                 return L("The Whisper model failed verification. Import or download it again.")
             case .helperMissing:
@@ -39,15 +39,17 @@ enum WhisperCaptionTranscriber {
     }
 
     static func transcribe(asset: AVAsset, lease: TemporaryMediaLease, languageCode: String?,
-                           store: WhisperCaptionModelStore = .shared,
+                           store: WhisperCaptionModelStore = .selected,
                            availability: CaptionTranscriptionAvailability = .current) async throws -> [CaptionTimeline.Word] {
         defer { withExtendedLifetime(lease) {} }
         guard availability.isEligible else { throw Failure.unavailable }
-        guard store.isInstalled else { throw Failure.modelMissing }
+        guard store.isInstalled else { throw Failure.modelMissing(store.displayName) }
         let directory = store.installedDirectory
+        let manifest = store.files
+        let vocabSize = store.vocabSize
         do {
             try await Task.detached {
-                try WhisperCaptionModelVerifier.verify(directory: directory, files: store.files)
+                try WhisperCaptionModelVerifier.verify(directory: directory, files: manifest, vocabSize: vocabSize)
             }.value
         } catch {
             throw Failure.modelRejected(error.localizedDescription)

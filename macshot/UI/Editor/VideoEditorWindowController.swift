@@ -656,6 +656,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         showStatus(L("Transcribing…"), persist: true)
         let engine = CaptionTranscriptionSettings.engine()
         let language = CaptionTranscriptionSettings.languageCode()
+        let whisperStore = WhisperCaptionModelStore.selected
         let maxWords = editorDocument.project.look.captions.maxWords
         let asset = editorDocument.asset
         let lease = editorDocument.source.lease
@@ -671,7 +672,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
                 case .appleSpeech:
                     words = try await VideoCaptionTranscriber.transcribe(asset: asset, lease: lease)
                 case .whisperKit:
-                    words = try await WhisperCaptionTranscriber.transcribe(asset: asset, lease: lease, languageCode: language)
+                    words = try await WhisperCaptionTranscriber.transcribe(asset: asset, lease: lease,
+                                                                             languageCode: language, store: whisperStore)
                 }
                 guard !Task.isCancelled else { return }
                 let captions = CaptionTimeline.segments(from: words, maxWords: maxWords)

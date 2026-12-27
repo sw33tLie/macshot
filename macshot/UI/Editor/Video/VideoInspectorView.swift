@@ -624,7 +624,8 @@ final class VideoInspectorView: NSView {
         }
         let availability = CaptionTranscriptionAvailability.current
         let engine = CaptionTranscriptionSettings.engine(availability: availability)
-        let installed = WhisperCaptionModelStore.shared.isInstalled
+        let whisperStore = WhisperCaptionModelStore.selected
+        let installed = whisperStore.isInstalled
         let controls = CaptionInspectorControls.make(eligible: availability.isEligible, engine: engine,
                                                     allowsDownload: WhisperCaptionModelStore.allowsNetworkDownload,
                                                     modelInstalled: installed)
@@ -644,7 +645,12 @@ final class VideoInspectorView: NSView {
                                  selected: codes.firstIndex { $0 == current } ?? 0) { index in
                 CaptionTranscriptionSettings.setLanguageCode(codes[index])
             })
-            add(InspectorPopupRow(title: L("Model"), items: [L(WhisperCaptionModel.displayName)], selected: 0) { _ in })
+            let models = WhisperCaptionModel.catalog
+            let currentModel = CaptionTranscriptionSettings.modelID()
+            add(InspectorPopupRow(title: L("Model"), items: models.map { L($0.displayName) },
+                                 selected: models.firstIndex { $0.id == currentModel } ?? 0) { index in
+                CaptionTranscriptionSettings.setModelID(models[index].id)
+            })
             add(whisperModelStatusRow(whisperModelStatusText()))
         }
         let transcribing = controller?.isTranscribingCaptions == true
@@ -672,12 +678,13 @@ final class VideoInspectorView: NSView {
     @objc private func manageWhisperModels() { controller?.showWhisperModels() }
 
     private func whisperModelStatusText() -> String {
-        switch WhisperCaptionModelStore.shared.phase {
+        let store = WhisperCaptionModelStore.selected
+        switch store.phase {
         case .working(.download, _): return L("Downloading…")
         case .working(.importCopy, _): return L("Importing…")
         case .working(.verify, _): return L("Verifying…")
         case .idle, .failed:
-            return WhisperCaptionModelStore.shared.isInstalled ? L("Installed") : L("Not installed")
+            return store.isInstalled ? L("Installed") : L("Not installed")
         }
     }
 

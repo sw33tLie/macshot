@@ -77,6 +77,8 @@ private actor WhisperCaptionEngine {
     private static func preflight(_ directory: String) throws {
         let root = URL(fileURLWithPath: directory, isDirectory: true)
         try WhisperCaptionLocalTokenizer.require(root)
+        // Base and Large v3 Turbo both have these pieces. Turbo also ships
+        // TextDecoderContextPrefill, which WhisperKit 1.2.0 does not load.
         for name in ["config.json", "AudioEncoder.mlmodelc", "TextDecoder.mlmodelc", "MelSpectrogram.mlmodelc"] {
             guard FileManager.default.fileExists(atPath: root.appendingPathComponent(name).path) else {
                 throw WhisperCaptionEngineError.incomplete(name)
