@@ -29,7 +29,6 @@ final class WhisperModelWindowController: NSWindowController {
 
     deinit {
         if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) }
-        store.onProgress = nil
     }
 
     func show(relativeTo parent: NSWindow?) {

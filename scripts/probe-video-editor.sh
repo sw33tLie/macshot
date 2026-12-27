@@ -41,6 +41,7 @@ sources=(
   macshot/Capture/AudioTrackMixer.swift
   macshot/Capture/CancellableRenderQueue.swift
   macshot/Capture/CameraPlacementTrack.swift
+  macshot/Capture/CaptionTranscription.swift
   macshot/Capture/CursorMotion.swift
   macshot/Capture/CursorTelemetry.swift
   macshot/Capture/EffectsVideoCompositor.swift
@@ -68,6 +69,8 @@ sources=(
   macshot/Capture/VideoTextRasterizer.swift
   macshot/Capture/VideoTimelineMapping.swift
   macshot/Capture/VideoTranscoder.swift
+  macshot/Capture/WhisperCaptionModel.swift
+  macshot/Capture/WhisperCaptionTranscriber.swift
   macshot/Model/LenientDecoding.swift
   macshot/Model/VideoCensorSegment.swift
   macshot/Model/VideoCutSegment.swift
@@ -83,7 +86,9 @@ sources=(
   macshot/Services/FilenameSanitizer.swift
   macshot/Services/KeyboardShortcutMatcher.swift
   macshot/Services/MediaExportCoordinator.swift
+  macshot/Services/PresetColorPalette.swift
   macshot/Services/VideoSourceSnapshot.swift
+  macshot/Services/WhisperCaptionProtocol.swift
   macshot/UI/Editor/Video/VideoEditorChrome.swift
   macshot/UI/Editor/Video/VideoEditorDocument.swift
   macshot/UI/Editor/Video/VideoEditorExporter.swift
@@ -93,9 +98,11 @@ sources=(
   macshot/UI/Editor/Video/VideoRenderPlanner.swift
   macshot/UI/Editor/Video/VideoStageView.swift
   macshot/UI/Editor/Video/VideoTimelineView.swift
+  macshot/UI/Editor/Video/WhisperModelWindowController.swift
   macshot/UI/Editor/VideoEditorWindowController.swift
   macshot/UI/Editor/VideoEditorWindowController+Export.swift
   macshot/UI/Popover/ColorPickerView.swift
+  macshot/UI/Popover/ForeignTextEditing.swift
   macshot/UI/Popover/PopoverHelper.swift
   macshot/UI/Tools/ScopedUndoTextView.swift
   macshot/UI/Windows/MediaExportProgressController.swift

@@ -305,7 +305,7 @@ nonisolated final class WhisperCaptionModelStore: @unchecked Sendable {
     private static let registry = Registry()
 
     /// The preference's model. Base when the preference is missing or unknown.
-    static var selected: WhisperCaptionModelStore {
+    @MainActor static var selected: WhisperCaptionModelStore {
         registry.store(for: WhisperCaptionModel.matching(CaptionTranscriptionSettings.modelID()))
     }
 
@@ -326,7 +326,7 @@ nonisolated final class WhisperCaptionModelStore: @unchecked Sendable {
     private var busy = false
     private var cancelRequested = false
     /// Set from the model window. Called on the main queue.
-    var onProgress: (@Sendable (Phase) -> Void)?
+    @MainActor var onProgress: (@MainActor @Sendable (Phase) -> Void)?
 
     init(root: URL, files: [WhisperCaptionModel.File],
          folderName: String = WhisperCaptionModelStore.installedFolderName,
@@ -549,11 +549,10 @@ nonisolated final class WhisperCaptionModelStore: @unchecked Sendable {
         lock.lock()
         let previous = phaseStorage
         phaseStorage = phase
-        let callback = onProgress
         lock.unlock()
         let notify = !Self.sameVisibleStatus(previous, phase)
         DispatchQueue.main.async {
-            callback?(phase)
+            self.onProgress?(phase)
             if notify { NotificationCenter.default.post(name: .whisperCaptionModelDidChange, object: nil) }
         }
     }

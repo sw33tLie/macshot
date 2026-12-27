@@ -39,7 +39,7 @@ enum WhisperCaptionTranscriber {
     }
 
     static func transcribe(asset: AVAsset, lease: TemporaryMediaLease, languageCode: String?,
-                           store: WhisperCaptionModelStore = .selected,
+                           store: WhisperCaptionModelStore,
                            availability: CaptionTranscriptionAvailability = .current) async throws -> [CaptionTimeline.Word] {
         defer { withExtendedLifetime(lease) {} }
         guard availability.isEligible else { throw Failure.unavailable }
