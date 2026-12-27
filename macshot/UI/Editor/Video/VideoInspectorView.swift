@@ -61,13 +61,26 @@ final class VideoInspectorView: NSView {
                 self.refreshers.forEach { $0() }
             }
         }
+        modelObserver = NotificationCenter.default.addObserver(forName: .whisperCaptionModelDidChange, object: nil,
+                                                               queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reloadCaptionsIfVisible() }
+        }
         rebuild()
     }
+
+    private var modelObserver: NSObjectProtocol?
 
     required init?(coder: NSCoder) { fatalError() }
 
     func tearDown() {
         if let observerID { document.removeObserver(observerID) }
+        if let modelObserver { NotificationCenter.default.removeObserver(modelObserver) }
+    }
+
+    /// Rebuilds the captions panel after an engine, model, or transcription change.
+    func reloadCaptionsIfVisible() {
+        guard document.selection == nil, section == .captions else { return }
+        rebuild()
     }
 
     // MARK: Structure
@@ -609,8 +622,42 @@ final class VideoInspectorView: NSView {
             add(note(L("This recording has no audio to transcribe.")))
             return
         }
-        let generate = button(document.project.captions.isEmpty ? L("Generate Captions") : L("Regenerate Captions"),
-                              symbol: "waveform", primary: document.project.captions.isEmpty, action: #selector(generateCaptions))
+        let availability = CaptionTranscriptionAvailability.current
+        let engine = CaptionTranscriptionSettings.engine(availability: availability)
+        let whisperStore = WhisperCaptionModelStore.selected
+        let installed = whisperStore.isInstalled
+        let controls = CaptionInspectorControls.make(eligible: availability.isEligible, engine: engine,
+                                                    allowsDownload: WhisperCaptionModelStore.allowsNetworkDownload,
+                                                    modelInstalled: installed)
+        if controls.showsEngineMenu {
+            let engines = CaptionTranscriptionEngine.allCases
+            let titles = engines.map { $0 == .appleSpeech ? L("Apple Speech") : L("Whisper") }
+            add(InspectorPopupRow(title: L("Engine"), items: titles, selected: engines.firstIndex(of: engine) ?? 0) { [weak self] index in
+                CaptionTranscriptionSettings.setEngine(engines[index])
+                self?.reloadCaptionsIfVisible()
+            })
+        }
+        if controls.showsWhisperOptions {
+            let codes: [String?] = [nil] + WhisperCaptionLanguage.choices.map(\.code)
+            let names = [L("Automatic")] + WhisperCaptionLanguage.choices.map(\.name)
+            let current = CaptionTranscriptionSettings.languageCode()
+            add(InspectorPopupRow(title: L("Language"), items: names,
+                                 selected: codes.firstIndex { $0 == current } ?? 0) { index in
+                CaptionTranscriptionSettings.setLanguageCode(codes[index])
+            })
+            let models = WhisperCaptionModel.catalog
+            let currentModel = CaptionTranscriptionSettings.modelID()
+            add(InspectorPopupRow(title: L("Model"), items: models.map { L($0.displayName) },
+                                 selected: models.firstIndex { $0.id == currentModel } ?? 0) { index in
+                CaptionTranscriptionSettings.setModelID(models[index].id)
+            })
+            add(whisperModelStatusRow(whisperModelStatusText()))
+        }
+        let transcribing = controller?.isTranscribingCaptions == true
+        let title = transcribing ? L("Cancel")
+            : (document.project.captions.isEmpty ? L("Generate Captions") : L("Regenerate Captions"))
+        let generate = button(title, symbol: transcribing ? "stop.fill" : "waveform",
+                              primary: document.project.captions.isEmpty && !transcribing, action: #selector(generateCaptions))
         add(generate)
         add(note(L("Captions are transcribed on this Mac. Nothing is uploaded."), symbol: "lock.shield"))
         guard !document.project.captions.isEmpty else { return }
@@ -628,6 +675,41 @@ final class VideoInspectorView: NSView {
     }
 
     @objc private func generateCaptions() { controller?.generateCaptions() }
+    @objc private func manageWhisperModels() { controller?.showWhisperModels() }
+
+    private func whisperModelStatusText() -> String {
+        let store = WhisperCaptionModelStore.selected
+        switch store.phase {
+        case .working(.download, _): return L("Downloading…")
+        case .working(.importCopy, _): return L("Importing…")
+        case .working(.verify, _): return L("Verifying…")
+        case .idle, .failed:
+            return store.isInstalled ? L("Installed") : L("Not installed")
+        }
+    }
+
+    private func whisperModelStatusRow(_ status: String) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let label = VideoEditorStyle.label(status, size: 12, color: VideoEditorStyle.textSecondary)
+        let manage = NSButton(title: L("Manage Models…"), target: self, action: #selector(manageWhisperModels))
+        manage.isBordered = false
+        manage.font = VideoEditorStyle.font(12, .semibold)
+        manage.contentTintColor = VideoEditorStyle.accent
+        manage.translatesAutoresizingMaskIntoConstraints = false
+        manage.setAccessibilityLabel(L("Manage Models…"))
+        row.addSubview(label)
+        row.addSubview(manage)
+        NSLayoutConstraint.activate([
+            row.heightAnchor.constraint(equalToConstant: 22),
+            label.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            label.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            manage.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            manage.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            manage.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 8),
+        ])
+        return row
+    }
     @objc private func exportSRT() { controller?.exportSubtitles() }
     @objc private func removeCaptions() {
         document.edit([.render, .segments]) { $0.captions.removeAll() }

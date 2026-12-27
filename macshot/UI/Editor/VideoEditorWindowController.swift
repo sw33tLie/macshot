@@ -32,6 +32,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     var savedRevision: UInt64?
     private var statusTimer: Timer?
     private var captionTask: Task<Void, Never>?
+    private var whisperModels: WhisperModelWindowController?
+    private(set) var isTranscribingCaptions = false
 
     /// Opens a video in the editor.
     /// - Parameter deleteOnClose: Temporary input is removed after the editor
@@ -271,6 +273,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         captionTask?.cancel()
+        whisperModels?.close()
         // Commit an in-progress inline text edit before the final save.
         stage?.tearDown()
         editorDocument?.saveNow(synchronously: true)
@@ -644,14 +647,34 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Captions
 
     func generateCaptions() {
-        captionTask?.cancel()
+        if isTranscribingCaptions {
+            captionTask?.cancel()
+            return
+        }
+        isTranscribingCaptions = true
+        inspector?.reloadCaptionsIfVisible()
         showStatus(L("Transcribing…"), persist: true)
+        let engine = CaptionTranscriptionSettings.engine()
+        let language = CaptionTranscriptionSettings.languageCode()
+        let whisperStore = WhisperCaptionModelStore.selected
         let maxWords = editorDocument.project.look.captions.maxWords
+        let asset = editorDocument.asset
+        let lease = editorDocument.source.lease
         captionTask = Task { [weak self] in
             guard let self else { return }
+            defer {
+                self.isTranscribingCaptions = false
+                self.inspector?.reloadCaptionsIfVisible()
+            }
             do {
-                let words = try await VideoCaptionTranscriber.transcribe(asset: self.editorDocument.asset,
-                                                                        lease: self.editorDocument.source.lease)
+                let words: [CaptionTimeline.Word]
+                switch engine {
+                case .appleSpeech:
+                    words = try await VideoCaptionTranscriber.transcribe(asset: asset, lease: lease)
+                case .whisperKit:
+                    words = try await WhisperCaptionTranscriber.transcribe(asset: asset, lease: lease,
+                                                                             languageCode: language, store: whisperStore)
+                }
                 guard !Task.isCancelled else { return }
                 let captions = CaptionTimeline.segments(from: words, maxWords: maxWords)
                 guard !captions.isEmpty else {
@@ -660,11 +683,18 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
                 }
                 self.editorDocument.edit([.render, .segments]) { $0.captions = captions; $0.look.captions.show = true }
                 self.showStatus(String(format: L("Added %d captions"), captions.count))
+            } catch is CancellationError {
+                self.showStatus("")
             } catch {
-                guard !(error is CancellationError) else { return }
+                guard !Task.isCancelled else { return }
                 self.showStatus(error.localizedDescription, isError: true)
             }
         }
+    }
+
+    func showWhisperModels() {
+        if whisperModels == nil { whisperModels = WhisperModelWindowController() }
+        whisperModels?.show(relativeTo: window)
     }
 
     func exportSubtitles() {

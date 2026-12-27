@@ -396,6 +396,41 @@ final class InspectorSwitchRow: NSView {
     required init?(coder: NSCoder) { fatalError() }
 }
 
+/// "Label ............. [popup]" row.
+final class InspectorPopupRow: NSView {
+    let popup = NSPopUpButton()
+    private let onSelect: (Int) -> Void
+
+    init(title: String, items: [String], selected: Int, onSelect: @escaping (Int) -> Void) {
+        self.onSelect = onSelect
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        let label = VideoEditorStyle.label(title, size: 12)
+        popup.addItems(withTitles: items)
+        popup.selectItem(at: max(0, min(selected, items.count - 1)))
+        popup.controlSize = .small
+        popup.font = VideoEditorStyle.font(12)
+        popup.target = self
+        popup.action = #selector(changed)
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        popup.setAccessibilityLabel(title)
+        addSubview(label)
+        addSubview(popup)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 28),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            popup.trailingAnchor.constraint(equalTo: trailingAnchor),
+            popup.centerYAnchor.constraint(equalTo: centerYAnchor),
+            popup.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 8),
+        ])
+    }
+
+    @objc private func changed() { onSelect(popup.indexOfSelectedItem) }
+
+    required init?(coder: NSCoder) { fatalError() }
+}
+
 /// Title above a full-width segmented control.
 final class InspectorSegmentRow: NSView {
     let control: NSSegmentedControl

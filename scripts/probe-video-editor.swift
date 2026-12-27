@@ -13,6 +13,9 @@ enum ToolbarLayout {
     static var accentColor: NSColor { .systemBlue }
     static var appearance: NSAppearance { NSAppearance(named: .darkAqua)! }
 }
+extension Notification.Name {
+    static let toolbarColorsDidChange = Notification.Name("toolbarColorsDidChange")
+}
 enum SaveDirectoryAccess {
     static func resolveRecordingDirectoryIfAccessible() -> URL? { ProbeInput.directory }
     static func recordingDirectoryHint() -> URL? { resolveRecordingDirectoryIfAccessible() }

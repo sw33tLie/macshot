@@ -199,6 +199,24 @@ jobs:
             #
             # Signing order: innermost → outermost.
 
+            # macshotWhisper.xpc is arm64-only and must stay free of the app sandbox
+            # entitlement. The blanket check below rejects a sandboxed XPC because
+            # Sparkle's updater services cannot be sandboxed. The helper is still
+            # launched only by the sandboxed app, over XPC, and it has no network
+            # entitlement of its own.
+            local WHISPER="$APP/Contents/XPCServices/macshotWhisper.xpc"
+            if [ ! -d "$WHISPER" ]; then
+              echo "❌ ERROR: missing macshotWhisper.xpc in $APP"
+              exit 1
+            fi
+            local WHISPER_BIN="$WHISPER/Contents/MacOS/macshotWhisper"
+            local WHISPER_ARCHS
+            WHISPER_ARCHS="$(lipo -archs "$WHISPER_BIN")"
+            if [ "$WHISPER_ARCHS" != "arm64" ]; then
+              echo "❌ ERROR: macshotWhisper must be arm64 only, found: $WHISPER_ARCHS"
+              exit 1
+            fi
+
             find "$APP/Contents" -name "*.xpc" -print0 | while IFS= read -r -d '' xpc; do
               echo "Signing XPC: $xpc"
               codesign --force --options runtime \
