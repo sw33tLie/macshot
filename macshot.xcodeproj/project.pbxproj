@@ -12,6 +12,8 @@
 		2FAA000D2F00000100AA0001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 2FAA000B2F00000100AA0001 /* Sparkle */; };
 		2FAA000E2F00000100AA0001 /* WebP in Frameworks */ = {isa = PBXBuildFile; productRef = 2FAA000C2F00000100AA0001 /* WebP */; };
 		2FBB00112F00000100BB0001 /* macshotOCR.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 2FBB00012F00000100BB0001 /* macshotOCR.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2FCC00112F00000100CC0001 /* macshotWhisper.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 2FCC00012F00000100CC0001 /* macshotWhisper.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2FCC00152F00000100CC0001 /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2FCC000B2F00000100CC0001 /* WhisperKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -21,6 +23,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 2FBB00042F00000100BB0001;
 			remoteInfo = macshotOCR;
+		};
+		2FCC00132F00000100CC0001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2F4EB11A2F61B60100B71643 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2FCC00042F00000100CC0001;
+			remoteInfo = macshotWhisper;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -32,6 +41,7 @@
 			dstSubfolderSpec = 16;
 			files = (
 				2FBB00112F00000100BB0001 /* macshotOCR.xpc in Embed XPC Services */,
+				2FCC00112F00000100CC0001 /* macshotWhisper.xpc in Embed XPC Services */,
 			);
 			name = "Embed XPC Services";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -42,6 +52,7 @@
 		2F4EB1222F61B60100B71643 /* macshot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = macshot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2FAA00012F00000100AA0001 /* macshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = macshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2FBB00012F00000100BB0001 /* macshotOCR.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = macshotOCR.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		2FCC00012F00000100CC0001 /* macshotWhisper.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = macshotWhisper.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -75,6 +86,21 @@
 			);
 			target = 2FBB00042F00000100BB0001 /* macshotOCR */;
 		};
+		2FCC00032F00000100CC0001 /* Exceptions for "macshotWhisperService" folder in "macshotWhisper" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 2FCC00042F00000100CC0001 /* macshotWhisper */;
+		};
+		2FCC00142F00000100CC0001 /* Exceptions for "macshot" folder in "macshotWhisper" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Services/WhisperCaptionLocalTokenizer.swift,
+				Services/WhisperCaptionProtocol.swift,
+			);
+			target = 2FCC00042F00000100CC0001 /* macshotWhisper */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -84,6 +110,7 @@
 				2F4EB1342F61B65B00B71643 /* Exceptions for "macshot" folder in "macshot" target */,
 				2FAA00032F00000100AA0001 /* Exceptions for "macshot" folder in "macshotTests" target */,
 				2FBB00142F00000100BB0001 /* Exceptions for "macshot" folder in "macshotOCR" target */,
+				2FCC00142F00000100CC0001 /* Exceptions for "macshot" folder in "macshotWhisper" target */,
 			);
 			path = macshot;
 			sourceTree = "<group>";
@@ -99,6 +126,14 @@
 				2FBB00032F00000100BB0001 /* Exceptions for "macshotOCRService" folder in "macshotOCR" target */,
 			);
 			path = macshotOCRService;
+			sourceTree = "<group>";
+		};
+		2FCC00022F00000100CC0001 /* macshotWhisperService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				2FCC00032F00000100CC0001 /* Exceptions for "macshotWhisperService" folder in "macshotWhisper" target */,
+			);
+			path = macshotWhisperService;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -129,6 +164,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2FCC00062F00000100CC0001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2FCC00152F00000100CC0001 /* WhisperKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -138,6 +181,7 @@
 				2F4EB1242F61B60100B71643 /* macshot */,
 				2FAA00022F00000100AA0001 /* macshotTests */,
 				2FBB00022F00000100BB0001 /* macshotOCRService */,
+				2FCC00022F00000100CC0001 /* macshotWhisperService */,
 				2F4EB1232F61B60100B71643 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -148,6 +192,7 @@
 				2F4EB1222F61B60100B71643 /* macshot.app */,
 				2FAA00012F00000100AA0001 /* macshotTests.xctest */,
 				2FBB00012F00000100BB0001 /* macshotOCR.xpc */,
+				2FCC00012F00000100CC0001 /* macshotWhisper.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -168,6 +213,7 @@
 			);
 			dependencies = (
 				2FBB00122F00000100BB0001 /* PBXTargetDependency */,
+				2FCC00122F00000100CC0001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				2F4EB1242F61B60100B71643 /* macshot */,
@@ -226,6 +272,29 @@
 			productReference = 2FBB00012F00000100BB0001 /* macshotOCR.xpc */;
 			productType = "com.apple.product-type.xpc-service";
 		};
+		2FCC00042F00000100CC0001 /* macshotWhisper */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2FCC000A2F00000100CC0001 /* Build configuration list for PBXNativeTarget "macshotWhisper" */;
+			buildPhases = (
+				2FCC00052F00000100CC0001 /* Sources */,
+				2FCC00062F00000100CC0001 /* Frameworks */,
+				2FCC00072F00000100CC0001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				2FCC00022F00000100CC0001 /* macshotWhisperService */,
+			);
+			name = macshotWhisper;
+			packageProductDependencies = (
+				2FCC000B2F00000100CC0001 /* WhisperKit */,
+			);
+			productName = macshotWhisper;
+			productReference = 2FCC00012F00000100CC0001 /* macshotWhisper.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -243,6 +312,9 @@
 						CreatedOnToolsVersion = 27.0;
 					};
 					2FBB00042F00000100BB0001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					2FCC00042F00000100CC0001 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 				};
@@ -298,6 +370,7 @@
 			packageReferences = (
 				AA0000032F61B60100B71643 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				AA0000042F61B60100B71643 /* XCRemoteSwiftPackageReference "Swift-WebP" */,
+				2FCC000C2F00000100CC0001 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2F4EB1232F61B60100B71643 /* Products */;
@@ -307,6 +380,7 @@
 				2F4EB1212F61B60100B71643 /* macshot */,
 				2FAA00042F00000100AA0001 /* macshotTests */,
 				2FBB00042F00000100BB0001 /* macshotOCR */,
+				2FCC00042F00000100CC0001 /* macshotWhisper */,
 			);
 		};
 /* End PBXProject section */
@@ -327,6 +401,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		2FBB00072F00000100BB0001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2FCC00072F00000100CC0001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -357,6 +438,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2FCC00052F00000100CC0001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -364,6 +452,11 @@
 			isa = PBXTargetDependency;
 			target = 2FBB00042F00000100BB0001 /* macshotOCR */;
 			targetProxy = 2FBB00132F00000100BB0001 /* PBXContainerItemProxy */;
+		};
+		2FCC00122F00000100CC0001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2FCC00042F00000100CC0001 /* macshotWhisper */;
+			targetProxy = 2FCC00132F00000100CC0001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -678,6 +771,54 @@
 			};
 			name = Release;
 		};
+		2FCC00082F00000100CC0001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 123;
+				DEVELOPMENT_TEAM = ZPSG2DNYFC;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXCLUDED_ARCHS = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = macshotWhisperService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "macshot Whisper";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 4.5.0-beta.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MACSHOT_BUNDLE_ID).whisper";
+				PRODUCT_NAME = macshotWhisper;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		2FCC00092F00000100CC0001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 123;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXCLUDED_ARCHS = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = macshotWhisperService/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "macshot Whisper";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 4.5.0-beta.4;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MACSHOT_BUNDLE_ID).whisper";
+				PRODUCT_NAME = macshotWhisper;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -717,6 +858,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		2FCC000A2F00000100CC0001 /* Build configuration list for PBXNativeTarget "macshotWhisper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2FCC00082F00000100CC0001 /* Debug */,
+				2FCC00092F00000100CC0001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -734,6 +884,14 @@
 			requirement = {
 				kind = exactVersion;
 				version = 0.5.0;
+			};
+		};
+		2FCC000C2F00000100CC0001 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/argmaxinc/argmax-oss-swift";
+			requirement = {
+				kind = exactVersion;
+				version = 1.2.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -758,6 +916,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AA0000042F61B60100B71643 /* XCRemoteSwiftPackageReference "Swift-WebP" */;
 			productName = WebP;
+		};
+		2FCC000B2F00000100CC0001 /* WhisperKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2FCC000C2F00000100CC0001 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */;
+			productName = WhisperKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
